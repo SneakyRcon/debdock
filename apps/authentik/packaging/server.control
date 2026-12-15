@@ -1,0 +1,13 @@
+Package: authentik-server
+Version: @VERSION@
+Architecture: amd64
+Maintainer: SneakyRcon <sneakyrcon@users.noreply.github.com>
+Section: admin
+Priority: optional
+Depends: systemd (>= 252), ca-certificates, curl, python3, umoci
+Suggests: postgresql
+Homepage: https://goauthentik.io/
+Description: authentik identity provider and background worker
+ Unofficial installer for the official amd64 runtime (download required). Provides two
+ systemd services without requiring an OCI container engine at runtime.
+ Connect both services to the same separately managed PostgreSQL database.

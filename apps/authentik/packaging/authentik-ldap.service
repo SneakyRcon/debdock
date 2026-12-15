@@ -1,0 +1,25 @@
+[Unit]
+Description=authentik LDAP outpost
+Wants=network-online.target
+After=network-online.target authentik-server.service
+ConditionPathExists=/etc/authentik/ldap.env
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+DynamicUser=yes
+User=authentik-ldap
+RuntimeDirectory=authentik-ldap
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0027
+Environment=AUTHENTIK_LISTEN__LDAP=127.0.0.1:3389 AUTHENTIK_LISTEN__LDAPS=127.0.0.1:6636 AUTHENTIK_LISTEN__METRICS=127.0.0.1:9302
+EnvironmentFile=/etc/authentik/ldap.env
+ExecStart=/usr/lib/authentik/ldap
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

@@ -10,15 +10,19 @@ def field(s, name):
 def key(s):
     return field(s,"Package"), field(s,"Architecture")
 old=entries(sys.argv[1])
-new,=entries(sys.argv[2])
+new=entries(sys.argv[2])
+by_key={key(s):s for s in new}
+if not new or len(by_key)!=len(new):
+    raise SystemExit("Empty or duplicate package entries")
 for s in old:
-    if key(s)==key(new):
-        prev, candidate=field(s,"Version"), field(new,"Version")
+    if key(s) in by_key:
+        replacement=by_key[key(s)]
+        prev, candidate=field(s,"Version"), field(replacement,"Version")
         if subprocess.run(["dpkg","--compare-versions",prev,"gt",candidate]).returncode==0:
             raise SystemExit("Refusing to downgrade the feed")
-        if prev == candidate and field(s,"SHA256") != field(new,"SHA256"):
+        if prev == candidate and field(s,"SHA256") != field(replacement,"SHA256"):
             raise SystemExit("Refusing to replace published bytes for the same version")
-entries_out=sorted([s for s in old if key(s)!=key(new)]+[new],key=key)
+entries_out=sorted([s for s in old if key(s) not in by_key]+new,key=key)
 pathlib.Path(sys.argv[3]).write_text("\n\n".join(entries_out)+"\n")
 PY
 fingerprint=$(gpg --batch --show-keys --with-colons "${DEBDOCK_PUBLIC_KEY:-keys/debdock.asc}" | awk -F: '$1=="fpr" && !found{print $10; found=1}')

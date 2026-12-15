@@ -1,0 +1,6 @@
+d /var/lib/authentik             0750 authentik authentik -
+d /var/lib/authentik/data        0750 authentik authentik -
+d /var/lib/authentik/data/media  0750 authentik authentik -
+d /var/lib/authentik/certs       0750 authentik authentik -
+d /etc/authentik/blueprints      0755 root root -
+d /etc/authentik/templates       0755 root root -

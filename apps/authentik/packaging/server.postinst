@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+if [ "$1" = configure ]; then
+    systemd-sysusers /usr/lib/sysusers.d/authentik.conf
+    systemd-tmpfiles --create /usr/lib/tmpfiles.d/authentik.conf
+    if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
+fi

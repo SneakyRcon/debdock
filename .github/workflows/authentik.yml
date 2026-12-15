@@ -1,0 +1,87 @@
+name: Package Authentik
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '49 4 * * *'
+permissions: {}
+concurrency:
+  group: debdock-publish
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      core: ${{ steps.plan.outputs.core }}
+      ldap: ${{ steps.plan.outputs.ldap }}
+      needed: ${{ steps.plan.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: apps/authentik/scripts/plan
+  build-and-test:
+    needs: plan
+    if: needs.plan.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build installer packages without upstream payloads
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          CORE_HASH: ${{ needs.plan.outputs.core }}
+          LDAP_HASH: ${{ needs.plan.outputs.ldap }}
+        run: apps/authentik/scripts/build-installers "$VERSION" "$CORE_HASH" "$LDAP_HASH" "$PWD/dist"
+      - name: Install both packages on Debian Sid
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" debian:sid bash -euxc '
+            apt-get update
+            apt-get install -y --no-install-recommends /dist/authentik-*_amd64.deb
+            test -x /opt/authentik/rootfs/usr/bin/authentik
+            chroot /opt/authentik/rootfs /ak-root/.venv/bin/python -c "import django; print(django.get_version())"
+            /usr/lib/authentik/ldap --version
+          '
+      - name: Smoke-test real systemd services
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends umoci
+          sudo bash apps/authentik/scripts/smoke-systemd --disposable-ci
+      - uses: actions/upload-artifact@v6
+        with:
+          name: authentik-installers
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: authentik-installers
+          path: dist
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils
+      - name: Publish both matching packages in one signed index update
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          INDEX_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: scripts/publish "$PWD"/dist/*.deb

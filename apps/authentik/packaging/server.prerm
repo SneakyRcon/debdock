@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if [ -d /run/systemd/system ] && { [ "$1" = remove ] || [ "$1" = upgrade ]; }; then
+    systemctl stop authentik-worker.service authentik-server.service
+    if [ "$1" = remove ]; then
+        systemctl --no-reload disable authentik-worker.service authentik-server.service
+    fi
+fi

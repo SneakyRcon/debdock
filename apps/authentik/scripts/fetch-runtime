@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+kind=$1
+version=$2
+hash=$3
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $hash =~ ^[a-f0-9]{64}$ ]]
+case $kind in
+  server) asset=server-distroless.oci.tar; target=/opt/authentik/rootfs ;;
+  ldap) asset=authentik-outpost-ldap_linux_amd64; target=/usr/lib/authentik/ldap ;;
+  *) exit 2 ;;
+esac
+base=https://github.com/goauthentik/authentik/releases/download/version
+parent=${target%/*}
+install -d -m 0755 "$parent"
+work=$(mktemp -d "$parent/.debdock.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 600 "$base/$version/$asset" -o "$work/payload"
+printf '%s  %s\n' "$hash" "$work/payload" | sha256sum --strict -c -
+if [[ $kind == server ]]; then
+  mkdir "$work/image"
+  tar -xf "$work/payload" -C "$work/image"
+  python3 /usr/lib/debdock/authentik/select-image.py "$work/image" "$version"
+  umoci unpack --image "$work/image:amd64" "$work/unpacked"
+  next=$work/unpacked/rootfs
+  test -x "$next/usr/bin/authentik"
+  test -s "$next/manage.py"
+  test -d "$next/web/dist"
+  mkdir -p "$next"/{templates,blueprints/custom}
+  for name in resolv.conf hosts; do
+    [[ -e "$next/etc/$name" ]] || touch "$next/etc/$name"
+  done
+  if [[ -e "$target" ]]; then mv -T -- "$target" "$work/previous"; fi
+  if ! mv -T -- "$next" "$target"; then
+    if [[ -e "$work/previous" ]]; then mv -T -- "$work/previous" "$target"; fi
+    exit 1
+  fi
+else
+  chmod 0755 "$work/payload"
+  mv -T -- "$work/payload" "$target"
+fi

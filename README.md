@@ -1,6 +1,6 @@
 # DebDock
 
-Unofficial Debian packages, starting with Seerr on amd64. Releases serve both
+Unofficial Debian packages for Seerr and Authentik on amd64. Releases serve both
 the signed APT index and the versioned packages; GitHub Pages is not used.
 
 Install the public key after verifying its fingerprint against a trusted copy:
@@ -22,6 +22,6 @@ If APT catches the index moving between release assets, retry `apt update`.
 
 Maintainers: set `APT_SIGNING_KEY` to the private key for the committed public
 key. Increment the revision in `apps/seerr/packaging/revisions` when repackaging
-the same upstream version. Authentik is not in this public feed.
+the same upstream version. The Authentik workflow publishes installer packages only; see [its setup and upgrade notes](apps/authentik/README.md).
 
 Signing-key fingerprint: `09A4F0C97C6B9E564B825E9A1DD2C5CBB4C6B9A5`.

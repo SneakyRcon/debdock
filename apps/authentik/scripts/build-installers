@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$1
+core_hash=$2
+ldap_hash=$3
+out=$(realpath -m "$4")
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $core_hash =~ ^[a-f0-9]{64}$ && $ldap_hash =~ ^[a-f0-9]{64}$ ]]
+revision=$(cat packaging/revision)
+[[ $revision =~ ^[1-9][0-9]*$ ]]
+mkdir -p "$out"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+for kind in server ldap; do
+  stage="$work/$kind"
+  install -d "$stage"/{DEBIAN,usr/lib/systemd/system,usr/share/doc/authentik-$kind,usr/lib/debdock/authentik}
+  install -m 0755 scripts/fetch-runtime "$stage/usr/lib/debdock/authentik/fetch-$kind"
+  hash=$ldap_hash
+  if [[ $kind == server ]]; then
+    hash=$core_hash
+    install -m 0644 scripts/select-image.py "$stage/usr/lib/debdock/authentik/"
+    install -m 0644 packaging/authentik-{server,worker}.service "$stage/usr/lib/systemd/system/"
+    install -Dm0644 packaging/authentik.sysusers "$stage/usr/lib/sysusers.d/authentik.conf"
+    install -Dm0644 packaging/authentik.tmpfiles "$stage/usr/lib/tmpfiles.d/authentik.conf"
+    install -m 0644 packaging/core.env.example "$stage/usr/share/doc/authentik-server/"
+  else
+    install -m 0644 packaging/authentik-ldap.service "$stage/usr/lib/systemd/system/"
+    install -m 0644 packaging/ldap.env.example "$stage/usr/share/doc/authentik-ldap/"
+  fi
+  sed "s/@VERSION@/$version-$revision/g" "packaging/$kind.control" > "$stage/DEBIAN/control"
+  {
+    printf '#!/bin/sh\nset -eu\nif [ "$1" = configure ]; then\n    /usr/lib/debdock/authentik/fetch-%s %s %s %s\nfi\n' "$kind" "$kind" "$version" "$hash"
+    tail -n +3 "packaging/$kind.postinst"
+  } > "$stage/DEBIAN/postinst"
+  cat "packaging/$kind.postrm" > "$stage/DEBIAN/postrm"
+  cat >> "$stage/DEBIAN/postrm" <<POSTRM
+if [ "\$1" = purge ]; then
+    $(if [[ $kind == server ]]; then echo 'rm -rf -- /opt/authentik/rootfs'; else echo 'rm -f -- /usr/lib/authentik/ldap'; fi)
+fi
+POSTRM
+  install -m 0755 "packaging/$kind.prerm" "$stage/DEBIAN/prerm"
+  chmod 0755 "$stage"/DEBIAN/{postinst,postrm}
+  install -m 0644 README.md "$stage/usr/share/doc/authentik-$kind/"
+  dpkg-deb --root-owner-group -Zxz --build "$stage" "$out/authentik-${kind}_$version-${revision}_amd64.deb"
+done

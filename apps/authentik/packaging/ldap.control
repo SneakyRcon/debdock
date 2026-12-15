@@ -1,0 +1,11 @@
+Package: authentik-ldap
+Version: @VERSION@
+Architecture: amd64
+Maintainer: SneakyRcon <sneakyrcon@users.noreply.github.com>
+Section: admin
+Priority: optional
+Depends: systemd (>= 252), ca-certificates, curl
+Homepage: https://goauthentik.io/
+Description: authentik LDAP outpost
+ Unofficial installer for the official amd64 LDAP outpost (download required).
+ Configure it against a local or remote authentik server of the same version.

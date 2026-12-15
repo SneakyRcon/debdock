@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if [ -d /run/systemd/system ] && { [ "$1" = remove ] || [ "$1" = upgrade ]; }; then
+    systemctl stop authentik-ldap.service
+    if [ "$1" = remove ]; then
+        systemctl --no-reload disable authentik-ldap.service
+    fi
+fi

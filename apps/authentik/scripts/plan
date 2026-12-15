@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+release=$(gh api repos/goauthentik/authentik/releases/latest)
+tag=$(jq -er .tag_name <<< "$release")
+[[ $tag =~ ^version/[0-9]+\.[0-9]+\.[0-9]+$ ]]
+version=${tag#version/}
+digest() {
+  jq -er --arg asset "$1" '.assets[]|select(.name==$asset)|.digest|select(test("^sha256:[a-f0-9]{64}$"))|ltrimstr("sha256:")' <<< "$release"
+}
+core=$(digest server-distroless.oci.tar)
+ldap=$(digest authentik-outpost-ldap_linux_amd64)
+candidate="$version-$(cat apps/authentik/packaging/revision)"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+scripts/current-index "$tmp"
+needed=false
+for name in authentik-server authentik-ldap; do
+  old=$(awk -v RS='' -F '\n' -v name="$name" '$1=="Package: "name{for(i=1;i<=NF;i++)if($i~/^Version: /){sub(/^Version: /,"",$i);print $i}}' "$tmp/Packages")
+  if [[ -z $old ]] || dpkg --compare-versions "$candidate" gt "$old"; then needed=true; fi
+done
+printf 'version=%s\ncore=%s\nldap=%s\nneeded=%s\n' "$version" "$core" "$ldap" "$needed" >> "$GITHUB_OUTPUT"
+echo "Authentik candidate $candidate; build needed: $needed"

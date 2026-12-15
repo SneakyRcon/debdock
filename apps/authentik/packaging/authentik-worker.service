@@ -1,0 +1,35 @@
+[Unit]
+Description=authentik worker
+Wants=network-online.target
+After=network-online.target postgresql.service
+After=authentik-server.service
+ConditionPathExists=/etc/authentik/core.env
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=authentik
+Group=authentik
+RootDirectory=/opt/authentik/rootfs
+WorkingDirectory=/
+MountAPIVFS=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+UMask=0027
+Environment=HOME=/data
+Environment=PATH=/lifecycle:/ak-root/.venv/bin:/usr/local/bin:/usr/bin:/bin
+Environment=VENV_PATH=/ak-root/.venv
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 GOFIPS=1
+EnvironmentFile=/etc/authentik/core.env
+Environment=AUTHENTIK_LISTEN__HTTP=127.0.0.1:9001 AUTHENTIK_LISTEN__HTTPS=127.0.0.1:9444 AUTHENTIK_LISTEN__METRICS=127.0.0.1:9301
+EnvironmentFile=-/etc/authentik/worker.env
+BindPaths=/var/lib/authentik/data:/data /var/lib/authentik/data/media:/media /var/lib/authentik/certs:/certs
+BindReadOnlyPaths=/etc/hosts:/etc/hosts /etc/resolv.conf:/etc/resolv.conf
+BindReadOnlyPaths=/etc/authentik/blueprints:/blueprints/custom /etc/authentik/templates:/templates
+ExecStart=/usr/bin/authentik worker
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=45s
+
+[Install]
+WantedBy=multi-user.target
