@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+deb=$(realpath "$1")
+: "${GH_REPO:?}" "${INDEX_ID:?}" "${APT_SIGNING_KEY:?}"
+[[ $INDEX_ID =~ ^[0-9A-Za-z.-]+$ ]]
+version=$(dpkg-deb -f "$deb" Version)
+pkg=$(dpkg-deb -f "$deb" Package)
+arch=$(dpkg-deb -f "$deb" Architecture)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*$ && $pkg =~ ^[a-z0-9][a-z0-9+.-]+$ && $arch == amd64 ]]
+asset="${pkg}_${version}_${arch}.deb"
+[[ $(basename "$deb") == "$asset" ]]
+tag="$pkg-$version"
+idx="index-$INDEX_ID"
+tmp=$(mktemp -d)
+export GNUPGHOME="$tmp/gnupg"
+mkdir -m 700 "$GNUPGHOME"
+trap 'gpgconf --kill gpg-agent || true; rm -rf "$tmp"' EXIT
+mkdir "$tmp"/{old,index,pkg,remote}
+scripts/current-index "$tmp/old"
+cp -- "$deb" "$tmp/pkg/"
+(cd "$tmp/pkg"; apt-ftparchive packages .) | sed "s@^Filename: .*@Filename: download/$tag/$asset@" > "$tmp/new"
+printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+unset APT_SIGNING_KEY
+scripts/build-index "$tmp"
+
+ensure_draft() {
+  local release=$1 title=$2
+  if ! gh release view "$release" >/dev/null 2>"$tmp/gh.err"; then
+    gh release create "$release" --draft --latest=false --target "${GITHUB_SHA:-$(git rev-parse HEAD)}" --title "$title" --notes "DebDock release. See the repository for packaging and installation details."
+  fi
+}
+ensure_draft "$tag" "$pkg $version (amd64)"
+if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == true ]]; then
+  gh release upload "$tag" "$deb" --clobber
+  gh release edit "$tag" --draft=false --latest=false
+fi
+# Validate served bytes before publishing metadata, including when recovering from a previous failure.
+curl -fsSL --retry 4 "https://github.com/$GH_REPO/releases/download/$tag/$asset" -o "$tmp/remote/$asset"
+cmp "$deb" "$tmp/remote/$asset"
+ensure_draft "$idx" "APT index $INDEX_ID"
+[[ $(gh release view "$idx" --json isDraft --jq .isDraft) == true ]]
+gh release upload "$idx" "$tmp/index/InRelease" "$tmp/index/Packages.gz" "$tmp/index/Packages" keys/debdock.asc --clobber
+gh release edit "$idx" --draft=false --latest
+scripts/verify-feed "https://github.com/$GH_REPO/releases/" latest/download/ "$root/keys/debdock.asc" "$pkg=$version" "$deb"

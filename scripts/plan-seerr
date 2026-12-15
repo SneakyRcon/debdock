@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+tag=$(gh api repos/seerr-team/seerr/releases/latest --jq .tag_name)
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+revision=$(awk -v tag="$tag" '$1==tag{print $2}' apps/seerr/packaging/revisions)
+revision=${revision:-1}
+[[ $revision =~ ^[1-9][0-9]*$ ]]
+version="${tag#v}-$revision"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+scripts/current-index "$tmp"
+old=$(awk -v RS='' -F '\n' '$1 == "Package: seerr" { for (i=1;i<=NF;i++) if ($i ~ /^Version: /) {sub(/^Version: /,"",$i); print $i} }' "$tmp/Packages")
+needed=false
+if [[ -z $old ]] || dpkg --compare-versions "$version" gt "$old"; then needed=true; fi
+printf 'tag=%s\nversion=%s\nneeded=%s\n' "$tag" "$version" "$needed" >> "$GITHUB_OUTPUT"
+echo "Seerr upstream candidate: $version; in feed: ${old:-none}; build needed: $needed"

@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    getent group seerr >/dev/null || addgroup --quiet --system seerr
+    id -u seerr >/dev/null 2>&1 || adduser --quiet --system --ingroup seerr --home /var/lib/seerr --no-create-home --shell /usr/sbin/nologin seerr
+    install -d -o seerr -g seerr -m 0750 /var/lib/seerr
+    install -d -o seerr -g seerr -m 0750 /var/lib/seerr/db /var/lib/seerr/logs /var/cache/seerr
+    deb-systemd-helper enable seerr.service >/dev/null
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        deb-systemd-invoke restart seerr.service
+    fi
+fi

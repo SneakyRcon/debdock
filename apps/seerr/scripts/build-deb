@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+tag=$1
+version=$2
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*$ && $version == "${tag#v}"-* ]]
+arch=$(dpkg --print-architecture)
+[[ $arch == amd64 ]]
+mkdir -p "$repo/work" "$repo/dist"
+tree=$(mktemp -d "$repo/work/build.XXXXXXXX")
+trap 'rm -rf "$tree"' EXIT
+curl -fsSL --retry 4 "https://codeload.github.com/seerr-team/seerr/tar.gz/refs/tags/$tag" -o "$tree/upstream.tgz"
+mkdir "$tree/src"
+tar -xzf "$tree/upstream.tgz" -C "$tree/src" --strip-components=1
+cd "$tree/src"
+# Match the upstream Node 22 patch version and packageManager declaration.
+node_version=$(sed -nE 's/^FROM node:([0-9]+\.[0-9]+\.[0-9]+)-.*/\1/p' Dockerfile | head -1)
+[[ $node_version =~ ^22\.[0-9]+\.[0-9]+$ ]]
+curl -fsSL --retry 4 "https://nodejs.org/dist/v$node_version/SHASUMS256.txt" -o "$tree/node.sha"
+node_archive="node-v$node_version-linux-x64.tar.xz"
+curl -fsSL --retry 4 "https://nodejs.org/dist/v$node_version/$node_archive" -o "$tree/$node_archive"
+(cd "$tree"; awk -v file="$node_archive" '$2 == file' node.sha | sha256sum --strict -c -)
+tar -xJf "$tree/$node_archive" -C "$tree"
+export PATH="$tree/node-v$node_version-linux-x64/bin:$PATH"
+export CI=true CYPRESS_INSTALL_BINARY=0 NEXT_TELEMETRY_DISABLED=1
+export COMMIT_TAG="$tag"
+corepack enable
+corepack pnpm install --frozen-lockfile
+corepack pnpm build
+corepack pnpm prune --prod
+# Match upstream's runtime-only image trimming, but keep glibc addons for Debian.
+find node_modules/.pnpm -mindepth 1 -maxdepth 1 -type d \
+  \( -name '@next+swc-*' -o -name '@swc+core*' -o -name 'ts-node@*' \
+     -o -name 'typescript@*' -o -name '@img+sharp-linuxmusl-*' \
+     -o -name '@img+sharp-libvips-linuxmusl-*' \) -exec rm -rf {} +
+find node_modules/.pnpm -type d \
+  \( -path '*/node_modules/ace-builds/src' -o -path '*/node_modules/ace-builds/src-noconflict' \
+     -o -path '*/node_modules/country-flag-icons/react' -o -path '*/node_modules/country-flag-icons/string' \
+     -o -path '*/node_modules/country-flag-icons/1x1' -o -path '*/node_modules/@heroicons/react/16' \) \
+  -prune -exec rm -rf {} +
+node -e 'require("sqlite3"); require("sharp")'
+stage="$tree/package"
+install -d "$stage/DEBIAN" "$stage/opt/seerr/runtime" "$stage/etc/seerr" "$stage/usr/lib/systemd/system" "$stage/usr/share/doc/seerr"
+cat > "$stage/DEBIAN/control" <<CONTROL
+Package: seerr
+Version: $version
+Architecture: $arch
+Maintainer: David Gordos <64224403+SneakyRcon@users.noreply.github.com>
+Section: web
+Priority: optional
+Depends: adduser, init-system-helpers, ca-certificates, tzdata, libc6, libstdc++6, libgcc-s1
+Homepage: https://github.com/seerr-team/seerr
+Description: Media discovery and request manager for Plex, Jellyfin and Emby
+ Seerr integrates with Radarr and Sonarr. This unofficial Debian package
+ includes a pinned Node runtime and runs as an unprivileged systemd service.
+CONTROL
+printf '%s\n' /etc/seerr/seerr.env > "$stage/DEBIAN/conffiles"
+install -m 0755 "$repo"/packaging/{postinst,prerm,postrm} "$stage/DEBIAN/"
+install -m 0644 "$repo/packaging/seerr.service" "$stage/usr/lib/systemd/system/"
+install -m 0644 "$repo/packaging/seerr.env" "$stage/etc/seerr/"
+install -m 0644 LICENSE "$stage/usr/share/doc/seerr/copyright"
+install -m 0644 "$tree/node-v$node_version-linux-x64/LICENSE" "$stage/usr/share/doc/seerr/node-license"
+install -m 0755 "$(command -v node)" "$stage/opt/seerr/runtime/node"
+rm -rf .next/cache
+find node_modules .next dist -type f -name '*.map' -delete
+for path in dist .next public node_modules package.json next.config.* seerr-api.yml; do
+  [[ -e "$path" ]] || continue
+  cp -a "$path" "$stage/opt/seerr/"
+done
+ln -s /var/lib/seerr "$stage/opt/seerr/config"
+ln -s /var/cache/seerr "$stage/opt/seerr/.next/cache"
+printf '{"commitTag":"%s"}\n' "$tag" > "$stage/opt/seerr/committag.json"
+chmod -R a+rX,go-w "$stage"
+# Measure the staged payload in KiB, excluding the control archive.
+size=$(du -sk --exclude=DEBIAN "$stage" | cut -f1)
+[[ $size =~ ^[1-9][0-9]*$ ]]
+printf 'Installed-Size: %s\n' "$size" >> "$stage/DEBIAN/control"
+printf 'Installed payload: %s KiB\n' "$size"
+dpkg-deb --root-owner-group -Zxz -z6 --build "$stage" "$repo/dist/seerr_${version}_${arch}.deb"

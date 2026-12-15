@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+tmp=$1
+python3 - "$tmp/old/Packages" "$tmp/new" "$tmp/index/Packages" <<'PY'
+import pathlib, subprocess, sys
+def entries(path):
+    return [s for s in pathlib.Path(path).read_text().strip().split("\n\n") if s]
+def field(s, name):
+    return next(line.split(": ",1)[1] for line in s.splitlines() if line.startswith(name + ": "))
+def key(s):
+    return field(s,"Package"), field(s,"Architecture")
+old=entries(sys.argv[1])
+new,=entries(sys.argv[2])
+for s in old:
+    if key(s)==key(new):
+        prev, candidate=field(s,"Version"), field(new,"Version")
+        if subprocess.run(["dpkg","--compare-versions",prev,"gt",candidate]).returncode==0:
+            raise SystemExit("Refusing to downgrade the feed")
+        if prev == candidate and field(s,"SHA256") != field(new,"SHA256"):
+            raise SystemExit("Refusing to replace published bytes for the same version")
+entries_out=sorted([s for s in old if key(s)!=key(new)]+[new],key=key)
+pathlib.Path(sys.argv[3]).write_text("\n\n".join(entries_out)+"\n")
+PY
+fingerprint=$(gpg --batch --show-keys --with-colons "${DEBDOCK_PUBLIC_KEY:-keys/debdock.asc}" | awk -F: '$1=="fpr" && !found{print $10; found=1}')
+[[ $fingerprint =~ ^[A-F0-9]{40}$ ]]
+(cd "$tmp/index"; gzip -kn Packages; apt-ftparchive -o APT::FTPArchive::Release::Origin=DebDock -o APT::FTPArchive::Release::Label=DebDock -o APT::FTPArchive::Release::Architectures=amd64 -o APT::FTPArchive::Release::Suite=latest/download/ -o APT::FTPArchive::Release::Codename=latest/download/ release . > "$tmp/Release"; gpg --batch --local-user "$fingerprint" --digest-algo SHA512 --clearsign --output InRelease "$tmp/Release")
+gpg --batch --dearmor -o "$tmp/public.gpg" "${DEBDOCK_PUBLIC_KEY:-keys/debdock.asc}"
+gpgv --keyring "$tmp/public.gpg" "$tmp/index/InRelease"

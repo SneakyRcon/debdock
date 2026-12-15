@@ -1,0 +1,90 @@
+name: Package Seerr
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 4 * * *'
+permissions: {}
+concurrency:
+  group: debdock-publish
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      needed: ${{ steps.plan.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: plan
+        run: scripts/plan-seerr
+  build:
+    needs: plan
+    if: needs.plan.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    container: debian:13
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git xz-utils build-essential python3 jq procps
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: bash
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: apps/seerr/scripts/build-deb "$TAG" "$VERSION"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: seerr-deb
+          path: apps/seerr/dist/*.deb
+          if-no-files-found: error
+          retention-days: 7
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    container: debian:sid
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git jq procps
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: seerr-deb
+          path: dist
+      - name: Smoke-test on Sid
+        shell: bash
+        run: apps/seerr/scripts/smoke "$PWD"/dist/*.deb
+  publish:
+    needs: [plan, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: seerr-deb
+          path: dist
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils
+      - name: Publish immutable package and promote the shared signed index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          INDEX_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: scripts/publish "$PWD"/dist/*.deb

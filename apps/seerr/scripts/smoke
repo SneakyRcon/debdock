@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+deb=$1
+existing_marker=0
+[[ ! -e /var/lib/seerr/.upgrade-smoke ]] || existing_marker=1
+apt-get install -y --no-install-recommends "$deb"
+if [[ $existing_marker == 1 ]]; then test -f /var/lib/seerr/.upgrade-smoke; fi
+# Exercise the packaged entry point as the packaged service user.
+check() {
+  local pid ready=0
+  runuser -u seerr -- sh -c 'cd /opt/seerr; exec env NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOST=127.0.0.1 PORT=5055 ./runtime/node dist/index.js' > /tmp/seerr-smoke.log 2>&1 &
+  pid=$!
+  for _ in {1..60}; do
+    if curl -fsS http://127.0.0.1:5055/api/v1/settings/public -o /tmp/seerr-public.json; then ready=1; break; fi
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 1
+  done
+  if [[ $ready == 1 ]]; then
+    if ! curl -fsSL --max-time 20 http://127.0.0.1:5055/ -o /tmp/seerr-ui.html ||
+       ! grep -qi '<html' /tmp/seerr-ui.html; then ready=0; fi
+  fi
+  pkill -TERM -u seerr -x node || true
+  wait "$pid" || true
+  if [[ $ready != 1 ]]; then cat /tmp/seerr-smoke.log; return 1; fi
+  jq -e 'type == "object"' /tmp/seerr-public.json
+}
+check
+test -s /var/lib/seerr/settings.json
+test -s /var/lib/seerr/db/db.sqlite3
+runuser -u seerr -- touch /var/lib/seerr/.upgrade-smoke
+apt-get install -y --reinstall "$deb"
+test -f /var/lib/seerr/.upgrade-smoke
+check
