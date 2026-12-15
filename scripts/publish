@@ -55,3 +55,5 @@ gh release edit "$idx" --draft=false --latest
 for n in "${!inputs[@]}"; do
   scripts/verify-feed "https://github.com/$GH_REPO/releases/" latest/download/ "$root/keys/debdock.asc" "${packages[n]}=${versions[n]}" "${inputs[n]}"
 done
+
+scripts/prune-indexes "$idx"

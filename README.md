@@ -25,3 +25,7 @@ key. Increment the revision in `apps/seerr/packaging/revisions` when repackaging
 the same upstream version. The Authentik workflow publishes installer packages only; see [its setup and upgrade notes](apps/authentik/README.md).
 
 Signing-key fingerprint: `09A4F0C97C6B9E564B825E9A1DD2C5CBB4C6B9A5`.
+
+Only the current verified APT index release is retained. The next index is
+published and tested before superseded indexes are removed. Cleanup does not
+remove versioned package releases.
