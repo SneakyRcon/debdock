@@ -1,0 +1,40 @@
+Package: authentik-server
+Architecture: amd64
+Version: 2026.11.0-3
+Priority: optional
+Section: admin
+Maintainer: SneakyRcon <sneakyrcon@users.noreply.github.com>
+Pre-Depends: systemd (>= 252), ca-certificates, curl, python3, umoci
+Suggests: postgresql
+Conflicts: authentik-ldap
+Replaces: authentik-ldap
+Filename: releases/download/authentik-server-2026.11.0-3/authentik-server_2026.11.0-3_amd64.deb
+Size: 5872
+MD5sum: 60284887b9b715cd0acbca9359d2ac74
+SHA1: 1fa16c1e1d5c8256dd6f4d58d51514f7c45ccd81
+SHA256: 19a4439cf01ec7c6ba734c95e7ff891a9c187218dc798f78f2e0d9ed366e4f13
+SHA512: 8ba158d6f7bfe6dcd602bf1ebc34259ea3f38fc37b61ea7d34fdb9a2aa891e82229a58f151d25250c27f07a1264822e2c52b0ce781dbdc99ba334f885a5e8e41
+Homepage: https://goauthentik.io/
+Description: authentik identity provider, worker and standalone outposts
+ Unofficial installer for the official amd64 runtime (download required).
+ Includes systemd units for the server, worker, LDAP, proxy and RADIUS.
+ No OCI container runtime is required; PostgreSQL is managed separately.
+
+Package: seerr
+Architecture: amd64
+Version: 3.5.2-2
+Priority: optional
+Section: web
+Maintainer: David Gordos <64224403+SneakyRcon@users.noreply.github.com>
+Installed-Size: 560264
+Depends: adduser, init-system-helpers, ca-certificates, tzdata, libc6, libstdc++6, libgcc-s1
+Filename: releases/download/seerr-3.5.2-2/seerr_3.5.2-2_amd64.deb
+Size: 71856800
+MD5sum: 4d96238565f3e84de56f3f320f924652
+SHA1: f565f02d92bc09624c9d7d089c98a9ec817146b0
+SHA256: 13e2ac0e5219d55aa6e906375861ce822eabb767cb036fc060d6d0c111f2cf53
+SHA512: 2d7e72fcfcdf9561ba11b72631cd1570c17633c911d352db5521e3fcc0bb231e2b1ed5f98be114b3d3fde2f8b3345c5a30d52ce11537cfdb75665f6a7da419bc
+Homepage: https://github.com/seerr-team/seerr
+Description: Media discovery and request manager for Plex, Jellyfin and Emby
+ Seerr integrates with Radarr and Sonarr. This unofficial Debian package
+ includes a pinned Node runtime and runs as an unprivileged systemd service.
