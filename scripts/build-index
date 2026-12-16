@@ -33,6 +33,26 @@ pathlib.Path(sys.argv[3]).write_text("\n\n".join(entries_out)+"\n")
 PY
 fingerprint=$(gpg --batch --show-keys --with-colons "${DEBDOCK_PUBLIC_KEY:-keys/debdock.asc}" | awk -F: '$1=="fpr" && !found{print $10; found=1}')
 [[ $fingerprint =~ ^[A-F0-9]{40}$ ]]
-(cd "$tmp/index"; gzip -kn Packages; apt-ftparchive -o APT::FTPArchive::Release::Origin=DebDock -o APT::FTPArchive::Release::Label=DebDock -o APT::FTPArchive::Release::Architectures=amd64 -o APT::FTPArchive::Release::Suite=latest/download/ -o APT::FTPArchive::Release::Codename=latest/download/ release . > "$tmp/Release"; gpg --batch --local-user "$fingerprint" --digest-algo SHA512 --clearsign --output InRelease "$tmp/Release")
+(
+  cd "$tmp/index"
+  gzip -kn Packages
+  {
+    printf 'Acquire-By-Hash: yes\n'
+    apt-ftparchive -o APT::FTPArchive::Release::Origin=DebDock \
+      -o APT::FTPArchive::Release::Label=DebDock \
+      -o APT::FTPArchive::Release::Architectures=amd64 \
+      -o APT::FTPArchive::Release::Suite=raw/refs/heads/apt/ \
+      -o APT::FTPArchive::Release::Codename=raw/refs/heads/apt/ release .
+  } > "$tmp/Release"
+  gpg --batch --local-user "$fingerprint" --digest-algo SHA512 --clearsign --output InRelease "$tmp/Release"
+  # Serve the exact metadata referenced by either a fresh or cached InRelease.
+  for file in Packages Packages.gz; do
+    for algo in SHA256 SHA512; do
+      digest=$("${algo,,}sum" "$file")
+      mkdir -p "by-hash/$algo"
+      cp "$file" "by-hash/$algo/${digest%% *}"
+    done
+  done
+)
 gpg --batch --dearmor -o "$tmp/public.gpg" "${DEBDOCK_PUBLIC_KEY:-keys/debdock.asc}"
 gpgv --keyring "$tmp/public.gpg" "$tmp/index/InRelease"

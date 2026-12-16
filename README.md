@@ -1,7 +1,7 @@
 # DebDock
 
-Unofficial Debian packages for Seerr and Authentik on amd64. Releases serve both
-the signed APT index and the versioned packages; GitHub Pages is not used.
+Unofficial Debian packages for Seerr and Authentik on amd64. The signed APT index is served from the `apt` branch. Versioned packages stay
+on GitHub Releases. GitHub Pages is not used.
 
 Install the public key after verifying its fingerprint against a trusted copy:
 
@@ -14,18 +14,16 @@ sudo apt install seerr
 ```
 
 The Seerr workflow checks upstream daily, builds new versions, and smoke-tests
-them on Debian Sid before putting bytes in a versioned release. Only an index
-release is marked Latest. The shared index preserves the other apps when an
-app updates. Its signature covers the package index, which records each
-package's size and hashes. Package versions are never overwritten.
-If APT catches the index moving between release assets, retry `apt update`.
+them on Debian Sid before putting bytes in a versioned release. Each workflow
+then commits the shared signed index to `apt`, keeping the other apps
+unchanged. Package versions are never overwritten. The index is fetched by\nits signed hash so cached metadata and a new commit can coexist.
+
+If you used the old Releases-only feed, replace your existing
+`debdock.sources` with the file here and run `sudo apt update`. The signing
+key is unchanged.
 
 Maintainers: set `APT_SIGNING_KEY` to the private key for the committed public
 key. Increment the revision in `apps/seerr/packaging/revisions` when repackaging
 the same upstream version. The Authentik workflow publishes installer packages only; see [its setup and upgrade notes](apps/authentik/README.md).
 
 Signing-key fingerprint: `09A4F0C97C6B9E564B825E9A1DD2C5CBB4C6B9A5`.
-
-Only the current verified APT index release is retained. The next index is
-published and tested before superseded indexes are removed. Cleanup does not
-remove versioned package releases.

@@ -5,9 +5,7 @@ inputs=("$@")
 (( ${#inputs[@]} ))
 for n in "${!inputs[@]}"; do inputs[n]=$(realpath "${inputs[n]}"); done
 cd "$root"
-: "${GH_REPO:?}" "${INDEX_ID:?}" "${APT_SIGNING_KEY:?}"
-[[ $INDEX_ID =~ ^[0-9A-Za-z.-]+$ ]]
-idx="index-$INDEX_ID"
+: "${GH_REPO:?}" "${APT_SIGNING_KEY:?}"
 tmp=$(mktemp -d)
 export GNUPGHOME="$tmp/gnupg"
 mkdir -m 700 "$GNUPGHOME"
@@ -26,7 +24,7 @@ for n in "${!inputs[@]}"; do
   tag="$pkg-$version"
   versions[n]=$version packages[n]=$pkg tags[n]=$tag assets[n]=$asset
   cp -- "$deb" "$tmp/pkg/"
-  (cd "$tmp/pkg"; apt-ftparchive packages .) | sed "s@^Filename: .*@Filename: download/$tag/$asset@" >> "$tmp/new"
+  (cd "$tmp/pkg"; apt-ftparchive packages .) | sed "s@^Filename: .*@Filename: releases/download/$tag/$asset@" >> "$tmp/new"
   rm -- "$tmp/pkg/$asset"
 done
 printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
@@ -48,12 +46,25 @@ for n in "${!inputs[@]}"; do
   curl -fsSL --retry 4 "https://github.com/$GH_REPO/releases/download/$tag/$asset" -o "$tmp/remote/$asset"
   cmp "$deb" "$tmp/remote/$asset"
 done
-ensure_draft "$idx" "APT index $INDEX_ID"
-[[ $(gh release view "$idx" --json isDraft --jq .isDraft) == true ]]
-gh release upload "$idx" "$tmp/index/InRelease" "$tmp/index/Packages.gz" "$tmp/index/Packages" keys/debdock.asc --clobber
-gh release edit "$idx" --draft=false --latest
+repo="$tmp/old/git"
+cp "$tmp/index/"{InRelease,Packages.gz,Packages} "$repo/"
+cp keys/debdock.asc "$repo/"
+cp -r "$tmp/index/by-hash" "$repo/"
+git -C "$repo" add -- InRelease Packages Packages.gz debdock.asc by-hash
+if ! git -C "$repo" diff --cached --quiet; then
+  git -C "$repo" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore: publish DebDock APT index"
+  # A non-fast-forward push fails if another writer moved the branch.
+  git -C "$repo" -c credential.helper= -c credential.helper='!gh auth git-credential' push "https://github.com/$GH_REPO.git" HEAD:refs/heads/apt
+fi
+expected_head=$(git -C "$repo" rev-parse HEAD)
+# Verify the immutable commit, then exercise the normal client URL. GitHub's
+# raw CDN can cache the previous signed InRelease for up to five minutes.
+curl -fsSL --retry 4 "https://raw.githubusercontent.com/$GH_REPO/$expected_head/InRelease" -o "$tmp/live-index"
+cmp "$repo/InRelease" "$tmp/live-index"
 for n in "${!inputs[@]}"; do
-  scripts/verify-feed "https://github.com/$GH_REPO/releases/" latest/download/ "$root/keys/debdock.asc" "${packages[n]}=${versions[n]}" "${inputs[n]}"
+  for attempt in {1..13}; do
+    if scripts/verify-feed "https://github.com/$GH_REPO/" raw/refs/heads/apt/ "$root/keys/debdock.asc" "${packages[n]}=${versions[n]}" "${inputs[n]}"; then break; fi
+    if [[ $attempt == 13 ]]; then exit 1; fi
+    sleep 30
+  done
 done
-
-scripts/prune-indexes "$idx"

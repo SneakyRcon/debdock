@@ -80,10 +80,9 @@ jobs:
           name: authentik-installers
           path: dist
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils
-      - name: Publish unified package and signed index
+      - name: Publish unified package and commit the signed index
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
-          INDEX_ID: ${{ github.run_id }}-${{ github.run_attempt }}
         run: scripts/publish "$PWD"/dist/*.deb

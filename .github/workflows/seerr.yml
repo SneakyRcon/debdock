@@ -69,6 +69,7 @@ jobs:
         run: apps/seerr/scripts/smoke "$PWD"/dist/*.deb
   publish:
     needs: [plan, test]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -81,10 +82,9 @@ jobs:
           name: seerr-deb
           path: dist
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils
-      - name: Publish immutable package and promote the shared signed index
+      - name: Publish immutable package and commit the shared signed index
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
-          INDEX_ID: ${{ github.run_id }}-${{ github.run_attempt }}
         run: scripts/publish "$PWD"/dist/*.deb

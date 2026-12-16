@@ -1,5 +1,5 @@
 Types: deb
-URIs: https://github.com/SneakyRcon/debdock/releases/
-Suites: latest/download/
+URIs: https://github.com/SneakyRcon/debdock/
+Suites: raw/refs/heads/apt/
 Architectures: amd64
 Signed-By: /etc/apt/keyrings/debdock.asc
