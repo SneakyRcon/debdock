@@ -22,7 +22,13 @@ for s in old:
             raise SystemExit("Refusing to downgrade the feed")
         if prev == candidate and field(s,"SHA256") != field(replacement,"SHA256"):
             raise SystemExit("Refusing to replace published bytes for the same version")
-entries_out=sorted([s for s in old if key(s) not in by_key]+new,key=key)
+# Only the unified installer may retire the separate package, and only on
+# the same architecture. The signed index remains unchanged on other builds.
+retired = {("authentik-ldap", arch) for (name, arch), stanza in by_key.items()
+           if name == "authentik-server"
+           and "Conflicts: authentik-ldap" in stanza.splitlines()
+           and "Replaces: authentik-ldap" in stanza.splitlines()}
+entries_out=sorted([s for s in old if key(s) not in by_key and key(s) not in retired]+new,key=key)
 pathlib.Path(sys.argv[3]).write_text("\n\n".join(entries_out)+"\n")
 PY
 fingerprint=$(gpg --batch --show-keys --with-colons "${DEBDOCK_PUBLIC_KEY:-keys/debdock.asc}" | awk -F: '$1=="fpr" && !found{print $10; found=1}')

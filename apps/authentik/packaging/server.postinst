@@ -1,7 +1,17 @@
 #!/bin/sh
 set -eu
 if [ "$1" = configure ]; then
+    test -x /opt/authentik/versions/@VERSION@/rootfs/usr/bin/authentik
     systemd-sysusers /usr/lib/sysusers.d/authentik.conf
     systemd-tmpfiles --create /usr/lib/tmpfiles.d/authentik.conf
+    previous=$(readlink /opt/authentik/current || true)
+    temp=$(mktemp -d /opt/authentik/.switch.XXXXXX)
+    trap 'rm -rf -- "$temp"' EXIT
+    if [ -n "$previous" ] && [ "$previous" != versions/@VERSION@ ]; then
+        ln -s "$previous" "$temp/previous"
+        mv -Tf "$temp/previous" /opt/authentik/previous
+    fi
+    ln -s versions/@VERSION@ "$temp/current"
+    mv -Tf "$temp/current" /opt/authentik/current
     if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
 fi

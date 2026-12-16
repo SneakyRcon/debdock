@@ -16,6 +16,8 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       core: ${{ steps.plan.outputs.core }}
       ldap: ${{ steps.plan.outputs.ldap }}
+      proxy: ${{ steps.plan.outputs.proxy }}
+      radius: ${{ steps.plan.outputs.radius }}
       needed: ${{ steps.plan.outputs.needed }}
     steps:
       - uses: actions/checkout@v6
@@ -42,15 +44,17 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
           CORE_HASH: ${{ needs.plan.outputs.core }}
           LDAP_HASH: ${{ needs.plan.outputs.ldap }}
-        run: apps/authentik/scripts/build-installers "$VERSION" "$CORE_HASH" "$LDAP_HASH" "$PWD/dist"
-      - name: Install both packages on Debian Sid
+          PROXY_HASH: ${{ needs.plan.outputs.proxy }}
+          RADIUS_HASH: ${{ needs.plan.outputs.radius }}
+        run: apps/authentik/scripts/build-installers "$VERSION" "$CORE_HASH" "$LDAP_HASH" "$PROXY_HASH" "$RADIUS_HASH" "$PWD/dist"
+      - name: Install unified package on Debian Sid
         run: |
           docker run --rm -v "$PWD/dist:/dist:ro" debian:sid bash -euxc '
             apt-get update
             apt-get install -y --no-install-recommends /dist/authentik-*_amd64.deb
-            test -x /opt/authentik/rootfs/usr/bin/authentik
-            chroot /opt/authentik/rootfs /ak-root/.venv/bin/python -c "import django; print(django.get_version())"
-            /usr/lib/authentik/ldap --version
+            test -x /opt/authentik/current/rootfs/usr/bin/authentik
+            chroot /opt/authentik/current/rootfs /ak-root/.venv/bin/python -c "import django; print(django.get_version())"
+            /opt/authentik/current/bin/ldap --version
           '
       - name: Smoke-test real systemd services
         run: |
@@ -78,7 +82,7 @@ jobs:
           name: authentik-installers
           path: dist
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils
-      - name: Publish both matching packages in one signed index update
+      - name: Publish unified package and signed index
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,25 @@
+[Unit]
+Description=authentik RADIUS outpost
+Wants=network-online.target
+After=network-online.target authentik-server.service
+ConditionPathExists=/etc/authentik/radius.env
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+DynamicUser=yes
+User=authentik-radius
+RuntimeDirectory=authentik-radius
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0027
+Environment=AUTHENTIK_LISTEN__RADIUS=127.0.0.1:1812 AUTHENTIK_LISTEN__METRICS=127.0.0.1:9304
+EnvironmentFile=/etc/authentik/radius.env
+ExecStart=/opt/authentik/current/bin/radius
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

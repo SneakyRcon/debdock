@@ -1,24 +1,47 @@
 # Authentik on Debian Sid (amd64)
 
-These unofficial installer packages do **not** contain the Authentik runtime.
-During configuration each package fetches its pinned asset directly from
-Authentik's official GitHub release, and requires a SHA-256 match before
-unpacking or replacing runtime files. Internet access is required when
-installing or upgrading. No Docker or Podman daemon is required.
+Install **one** package, `authentik-server`. It provides these systemd units:
 
-- `authentik-server` installs the server and worker systemd units.
-- `authentik-ldap` installs the optional standalone LDAP outpost unit.
+- `authentik-server` and `authentik-worker`
+- `authentik-ldap`, `authentik-proxy`, and `authentik-radius` (optional)
 
-Keep their upstream versions matched. Configure the external PostgreSQL
-connection and persistent Authentik secret in `/etc/authentik/core.env`
-using `/usr/share/doc/authentik-server/core.env.example`. Then enable the
-server and worker units. For the LDAP outpost use
-`/usr/share/doc/authentik-ldap/ldap.env.example` and provide an outpost token.
+This unofficial installer downloads SHA-256-pinned runtime assets from the
+official Authentik release, not from DebDock. No Docker or Podman is installed.
+Configure PostgreSQL and the persistent application secret in
+`/etc/authentik/core.env`; examples are under `/usr/share/doc/authentik-server/`.
+Give each standalone outpost an individually configured provider and token in
+`/etc/authentik/{ldap,proxy,radius}.env`. These units are not enabled by default,
+and their listeners default to loopback. The server's embedded proxy remains
+available independently of the standalone proxy unit.
 
-Back up the DB and data before upgrades. Packages do not start services.
-Upgrades stop existing units; restart them explicitly when configuration
-and package upgrades are complete. Keep debdock off unattended upgrades
-for these packages unless you have an explicit service migration plan.
+## Upgrades
 
-[Authentik documentation](https://docs.goauthentik.io/) ·
-[Upstream licensing](https://github.com/goauthentik/authentik/blob/main/LICENSE)
+Keep this package off unattended upgrades. Back up PostgreSQL and
+`/etc/authentik` and `/var/lib/authentik` before an upgrade, and follow
+[upstream's supported upgrade sequence](https://docs.goauthentik.io/install-config/upgrade/).
+Allow at least 2500 MiB of free space under `/opt/authentik`. A package
+upgrading from revision 3 or newer checks downloads and stages the complete
+new runtime before stopping its existing units. Configuration and data stay
+outside the runtime; the previous runtime is retained under
+`/opt/authentik/versions/` for recovery. A code rollback alone is not safe if
+the database schema has changed.
+
+When migrating from an older package, pre-stage **before** handing over to
+APT, because the old package stops its services before the new pre-install
+script runs. Run these commands as root, using the exact candidate .deb:
+
+```sh
+deb=/absolute/path/to/authentik-server_VERSION_amd64.deb
+tmp=$(mktemp -d)
+dpkg-deb --control "$deb" "$tmp"
+"$tmp/preinst" stage-only
+rm -r "$tmp"
+apt install "$deb"
+systemctl start authentik-server authentik-worker
+```
+
+Install any missing Pre-Depends before pre-staging. If the separate
+`authentik-ldap` package was installed, APT removes it as part of this
+transition, retaining `/etc/authentik/ldap.env`. Re-enable that unit if you were
+using it. Start only configured outposts. Verify sign-in before deleting
+rollback backups; older inactive runtime directories can then be removed.

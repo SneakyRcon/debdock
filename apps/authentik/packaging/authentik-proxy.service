@@ -1,0 +1,25 @@
+[Unit]
+Description=authentik standalone proxy outpost
+Wants=network-online.target
+After=network-online.target authentik-server.service
+ConditionPathExists=/etc/authentik/proxy.env
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+DynamicUser=yes
+User=authentik-proxy
+RuntimeDirectory=authentik-proxy
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0027
+Environment=AUTHENTIK_LISTEN__HTTP=127.0.0.1:9002 AUTHENTIK_LISTEN__HTTPS=127.0.0.1:9445 AUTHENTIK_LISTEN__METRICS=127.0.0.1:9303
+EnvironmentFile=/etc/authentik/proxy.env
+ExecStart=/opt/authentik/current/bin/proxy
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

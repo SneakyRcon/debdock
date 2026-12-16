@@ -2,10 +2,10 @@
 # For disposable GitHub-hosted CI runners only; installs and starts packages.
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true || ${1:-} == --disposable-ci ]] || exit 2
-trap 'rc=$?; if (( rc )); then journalctl -n 100 --no-pager -u authentik-server -u authentik-worker -u authentik-ldap; fi; exit "$rc"' EXIT
+trap 'rc=$?; if (( rc )); then journalctl -n 100 --no-pager -u authentik-server -u authentik-worker -u authentik-ldap -u authentik-proxy -u authentik-radius; fi; exit "$rc"' EXIT
 echo "::group::Start disposable PostgreSQL and install packages"
 timeout 90 docker run --rm -d --name authentik-ci-db -e POSTGRES_USER=authentik -e POSTGRES_PASSWORD=ci-only -e POSTGRES_DB=authentik -p 127.0.0.1:55432:5432 postgres:18
-dpkg -i dist/authentik-*_amd64.deb
+apt-get install -y --no-install-recommends "$PWD"/dist/authentik-server_*_amd64.deb
 echo "::endgroup::"
 umask 077
 cat > /etc/authentik/core.env <<ENV
@@ -31,37 +31,51 @@ wait_for() {
 wait_for curl -fsS http://127.0.0.1:9000/-/health/ready/
 wait_for curl -fsS http://127.0.0.1:9001/-/health/ready/
 wait_for curl -fsS http://127.0.0.1:9000/if/flow/initial-setup/
-# Create an ephemeral, manually managed outpost using the packaged management CLI.
-echo "Creating the disposable LDAP outpost"
+# Create ephemeral, manually managed outposts using the packaged management CLI.
+echo "Creating the disposable outposts"
 timeout 60 systemd-run --quiet --wait --pipe --collect --unit=authentik-ci-create-outpost \
-    -p RootDirectory=/opt/authentik/rootfs -p MountAPIVFS=yes -p User=authentik \
+    -p RootDirectory=/opt/authentik/current/rootfs -p MountAPIVFS=yes -p User=authentik \
     -p EnvironmentFile=/etc/authentik/core.env -p WorkingDirectory=/ \
     -p 'Environment=PATH=/lifecycle:/ak-root/.venv/bin:/usr/local/bin:/usr/bin:/bin VENV_PATH=/ak-root/.venv HOME=/data PYTHONDONTWRITEBYTECODE=1' \
     /usr/bin/authentik manage -- shell -c '
 from authentik.outposts.models import Outpost, OutpostType
 from authentik.providers.ldap.models import LDAPProvider
+from authentik.providers.proxy.models import ProxyMode, ProxyProvider
+from authentik.providers.radius.models import RadiusProvider
 from authentik.flows.models import Flow
 from authentik.core.models import Application
 flow = Flow.objects.get(slug="default-authentication-flow")
-provider = LDAPProvider.objects.create(name="CI LDAP", authorization_flow=flow, base_dn="dc=example,dc=test")
-Application.objects.create(name="CI LDAP", slug="ci-ldap", provider=provider)
-outpost = Outpost.objects.create(name="CI LDAP", type=OutpostType.LDAP)
-outpost.providers.add(provider)
-outpost.build_user_permissions(outpost.user, rebuild=True)
-print("LDAP_TOKEN=" + outpost.token.key)
-' | sed -n 's/^LDAP_TOKEN=//p' > /run/authentik-ci-ldap-token
-ldap_token=$(cat /run/authentik-ci-ldap-token)
-test -n "$ldap_token"
-cat > /etc/authentik/ldap.env <<ENV
+authorization = Flow.objects.get(slug="default-provider-authorization-implicit-consent")
+invalidation = Flow.objects.get(slug="default-provider-invalidation-flow")
+providers = [
+    (OutpostType.LDAP, LDAPProvider.objects.create(name="CI LDAP", authorization_flow=flow, base_dn="dc=example,dc=test")),
+    (OutpostType.PROXY, ProxyProvider.objects.create(name="CI Proxy", authorization_flow=authorization, invalidation_flow=invalidation, external_host="https://ci-proxy.example.test", mode=ProxyMode.FORWARD_SINGLE)),
+    (OutpostType.RADIUS, RadiusProvider.objects.create(name="CI RADIUS", authorization_flow=flow, client_networks="127.0.0.1/32")),
+]
+for kind, provider in providers:
+    Application.objects.create(name=provider.name, slug=f"ci-{kind}", provider=provider)
+    outpost = Outpost.objects.create(name=provider.name, type=kind)
+    outpost.providers.add(provider)
+    outpost.build_user_permissions(outpost.user, rebuild=True)
+    print(f"CI_TOKEN_{kind}={outpost.token.key}")
+' | sed -n '/^CI_TOKEN_\(ldap\|proxy\|radius\)=/p' > /run/authentik-ci-tokens
+for kind in ldap proxy radius; do
+    token=$(sed -n "s/^CI_TOKEN_$kind=//p" /run/authentik-ci-tokens)
+    test -n "$token"
+    cat > "/etc/authentik/$kind.env" <<ENV
 AUTHENTIK_HOST=http://127.0.0.1:9000
 AUTHENTIK_INSECURE=false
-AUTHENTIK_TOKEN=$ldap_token
+AUTHENTIK_TOKEN=$token
 ENV
-rm /run/authentik-ci-ldap-token
-systemctl start authentik-ldap
+done
+rm /run/authentik-ci-tokens
+systemctl start authentik-ldap authentik-proxy authentik-radius
 wait_for curl -fsS http://127.0.0.1:9302/outpost.goauthentik.io/ping
 wait_for bash -c 'exec 3<>/dev/tcp/127.0.0.1/3389'
 wait_for bash -c 'exec 3<>/dev/tcp/127.0.0.1/6636'
 wait_for curl -fsS http://127.0.0.1:9000/-/health/ready/
 wait_for curl -fsS http://127.0.0.1:9001/-/health/ready/
-systemctl is-active authentik-server authentik-worker authentik-ldap
+wait_for curl -fsS http://127.0.0.1:9303/outpost.goauthentik.io/ping
+wait_for curl -fsS http://127.0.0.1:9304/outpost.goauthentik.io/ping
+wait_for bash -c 'ss -H -lun "sport = :1812" | grep -q 127.0.0.1:1812'
+systemctl is-active authentik-server authentik-worker authentik-ldap authentik-proxy authentik-radius

@@ -4,10 +4,12 @@ Architecture: amd64
 Maintainer: SneakyRcon <sneakyrcon@users.noreply.github.com>
 Section: admin
 Priority: optional
-Depends: systemd (>= 252), ca-certificates, curl, python3, umoci
+Pre-Depends: systemd (>= 252), ca-certificates, curl, python3, umoci
+Conflicts: authentik-ldap
+Replaces: authentik-ldap
 Suggests: postgresql
 Homepage: https://goauthentik.io/
-Description: authentik identity provider and background worker
- Unofficial installer for the official amd64 runtime (download required). Provides two
- systemd services without requiring an OCI container engine at runtime.
- Connect both services to the same separately managed PostgreSQL database.
+Description: authentik identity provider, worker and standalone outposts
+ Unofficial installer for the official amd64 runtime (download required).
+ Includes systemd units for the server, worker, LDAP, proxy and RADIUS.
+ No OCI container runtime is required; PostgreSQL is managed separately.

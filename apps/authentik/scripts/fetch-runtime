@@ -1,40 +1,70 @@
 #!/bin/bash
+# Embedded in preinst, before dpkg can discard files owned by the old package.
 set -euo pipefail
-kind=$1
-version=$2
-hash=$3
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $hash =~ ^[a-f0-9]{64}$ ]]
-case $kind in
-  server) asset=server-distroless.oci.tar; target=/opt/authentik/rootfs ;;
-  ldap) asset=authentik-outpost-ldap_linux_amd64; target=/usr/lib/authentik/ldap ;;
-  *) exit 2 ;;
-esac
-base=https://github.com/goauthentik/authentik/releases/download/version
-parent=${target%/*}
+umask 022
+case "$1" in install|upgrade|stage-only) ;; *) exit 0 ;; esac
+action=$1
+shift
+version=$1
+release=$2
+shift 2
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $release =~ ^[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*$ && $# == 4 ]]
+parent=/opt/authentik/versions
+target=$parent/$release
 install -d -m 0755 "$parent"
-work=$(mktemp -d "$parent/.debdock.XXXXXX")
-trap 'rm -rf -- "$work"' EXIT
-curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 600 "$base/$version/$asset" -o "$work/payload"
-printf '%s  %s\n' "$hash" "$work/payload" | sha256sum --strict -c -
-if [[ $kind == server ]]; then
-  mkdir "$work/image"
-  tar -xf "$work/payload" -C "$work/image"
-  python3 /usr/lib/debdock/authentik/select-image.py "$work/image" "$version"
-  umoci unpack --image "$work/image:amd64" "$work/unpacked"
-  next=$work/unpacked/rootfs
-  test -x "$next/usr/bin/authentik"
-  test -s "$next/manage.py"
-  test -d "$next/web/dist"
-  mkdir -p "$next"/{templates,blueprints/custom}
-  for name in resolv.conf hosts; do
-    [[ -e "$next/etc/$name" ]] || touch "$next/etc/$name"
-  done
-  if [[ -e "$target" ]]; then mv -T -- "$target" "$work/previous"; fi
-  if ! mv -T -- "$next" "$target"; then
-    if [[ -e "$work/previous" ]]; then mv -T -- "$work/previous" "$target"; fi
-    exit 1
-  fi
-else
-  chmod 0755 "$work/payload"
-  mv -T -- "$work/payload" "$target"
+manifest=$(printf '%s\n' "$@")
+validate() {
+    test -x "$1/rootfs/usr/bin/authentik" &&
+    test -s "$1/rootfs/manage.py" &&
+    test -d "$1/rootfs/web/dist" &&
+    test -x "$1/bin/ldap" && test -x "$1/bin/proxy" && test -x "$1/bin/radius"
+}
+stop_units() {
+    if [[ $action == upgrade && -L /opt/authentik/current && -d /run/systemd/system ]]; then
+        systemctl stop authentik-radius.service authentik-proxy.service authentik-ldap.service authentik-worker.service authentik-server.service
+    fi
+}
+if [[ -d $target ]]; then
+    [[ $(cat "$target/.hashes") == "$manifest" ]]
+    validate "$target"
+    stop_units
+    exit 0
 fi
+# Allow separate space for the compressed layer and its unpacked rootfs;
+# keep the previous active runtime and all data/configuration untouched.
+free=$(df -B1 --output=avail "$parent" | tail -1)
+if (( free < 2500 * 1024 * 1024 )); then
+    echo "Authentik requires at least 2500 MiB free in $parent to stage an upgrade." >&2
+    exit 1
+fi
+work=$(mktemp -d "$parent/.stage.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+base=https://github.com/goauthentik/authentik/releases/download/version/$version
+fetch() {
+    local asset=$1 hash=$2 path=$3
+    [[ $hash =~ ^[a-f0-9]{64}$ ]]
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 600 "$base/$asset" -o "$path"
+    printf '%s  %s\n' "$hash" "$path" | sha256sum --strict -c -
+}
+mkdir "$work/image" "$work/next" "$work/next/bin"
+fetch server-distroless.oci.tar "$1" "$work/payload"
+tar -xf "$work/payload" -C "$work/image"
+rm "$work/payload"
+python3 - "$work/image" "$version" <<'PYTHON'
+@SELECT_IMAGE@
+PYTHON
+umoci unpack --image "$work/image:amd64" "$work/unpacked"
+mv -T "$work/unpacked/rootfs" "$work/next/rootfs"
+rm -rf "$work/image"
+mkdir -p "$work/next/rootfs"/{templates,blueprints/custom}
+for name in resolv.conf hosts; do
+    [[ -e "$work/next/rootfs/etc/$name" ]] || touch "$work/next/rootfs/etc/$name"
+done
+fetch authentik-outpost-ldap_linux_amd64 "$2" "$work/next/bin/ldap"
+fetch authentik-outpost-proxy-x86_64-unknown-linux-gnu "$3" "$work/next/bin/proxy"
+fetch authentik-outpost-radius_linux_amd64 "$4" "$work/next/bin/radius"
+chmod 0755 "$work/next/bin/"*
+validate "$work/next"
+printf '%s\n' "$manifest" > "$work/next/.hashes"
+mv -T "$work/next" "$target"
+stop_units

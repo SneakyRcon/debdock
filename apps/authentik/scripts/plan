@@ -9,14 +9,14 @@ digest() {
 }
 core=$(digest server-distroless.oci.tar)
 ldap=$(digest authentik-outpost-ldap_linux_amd64)
+proxy=$(digest authentik-outpost-proxy-x86_64-unknown-linux-gnu)
+radius=$(digest authentik-outpost-radius_linux_amd64)
 candidate="$version-$(cat apps/authentik/packaging/revision)"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 scripts/current-index "$tmp"
 needed=false
-for name in authentik-server authentik-ldap; do
-  old=$(awk -v RS='' -F '\n' -v name="$name" '$1=="Package: "name{for(i=1;i<=NF;i++)if($i~/^Version: /){sub(/^Version: /,"",$i);print $i}}' "$tmp/Packages")
-  if [[ -z $old ]] || dpkg --compare-versions "$candidate" gt "$old"; then needed=true; fi
-done
-printf 'version=%s\ncore=%s\nldap=%s\nneeded=%s\n' "$version" "$core" "$ldap" "$needed" >> "$GITHUB_OUTPUT"
+old=$(awk -v RS='' -F '\n' '$1=="Package: authentik-server"{for(i=1;i<=NF;i++)if($i~/^Version: /){sub(/^Version: /,"",$i);print $i}}' "$tmp/Packages")
+if [[ -z $old ]] || dpkg --compare-versions "$candidate" gt "$old"; then needed=true; fi
+printf 'version=%s\ncore=%s\nldap=%s\nproxy=%s\nradius=%s\nneeded=%s\n' "$version" "$core" "$ldap" "$proxy" "$radius" "$needed" >> "$GITHUB_OUTPUT"
 echo "Authentik candidate $candidate; build needed: $needed"

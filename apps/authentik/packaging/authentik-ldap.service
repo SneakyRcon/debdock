@@ -17,7 +17,7 @@ ProtectHome=yes
 UMask=0027
 Environment=AUTHENTIK_LISTEN__LDAP=127.0.0.1:3389 AUTHENTIK_LISTEN__LDAPS=127.0.0.1:6636 AUTHENTIK_LISTEN__METRICS=127.0.0.1:9302
 EnvironmentFile=/etc/authentik/ldap.env
-ExecStart=/usr/lib/authentik/ldap
+ExecStart=/opt/authentik/current/bin/ldap
 Restart=on-failure
 RestartSec=5s
 
