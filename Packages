@@ -1,3 +1,39 @@
+Package: artifact-keeper
+Architecture: amd64
+Version: 1.13.2-1
+Priority: optional
+Section: web
+Maintainer: David Gordos <64224403+SneakyRcon@users.noreply.github.com>
+Installed-Size: 144284
+Depends: ca-certificates, libc6 (>= 2.39), libgcc-s1, liblzma5, zlib1g, init-system-helpers, systemd
+Filename: releases/download/artifact-keeper-1.13.2-1/artifact-keeper_1.13.2-1_amd64.deb
+Size: 36977048
+MD5sum: e761fd3bc0ed0c2f273dcaf0e290525a
+SHA1: 989942bd81c684eba660096a522e6089fececa89
+SHA256: b5f55fa01a8587847f6b89a614af250afda826b43a047816efd73c43d0a51eda
+SHA512: edda3a3c2503e8ed8a571e8b712eaaa317ea9f6aa3193ccd0aaebf7f17d6a56a60e2f762ee3156439c1a5b3a92da9cfb9698e531843f97795620c4ae0360231f
+Homepage: https://artifactkeeper.com
+Description: Artifact Keeper package registry and API
+ Native systemd package from DebDock, for Debian Sid amd64.
+
+Package: artifact-keeper-web
+Architecture: amd64
+Version: 1.12.2-1
+Priority: optional
+Section: web
+Maintainer: David Gordos <64224403+SneakyRcon@users.noreply.github.com>
+Installed-Size: 83728
+Depends: artifact-keeper, ca-certificates, nodejs (>= 24), init-system-helpers, systemd
+Filename: releases/download/artifact-keeper-web-1.12.2-1/artifact-keeper-web_1.12.2-1_amd64.deb
+Size: 12946836
+MD5sum: f6d1f34e812b7fcf98af3d33f5768da9
+SHA1: 3074b4f699b18bce0914ecf54253d3f5a7702d74
+SHA256: e006df736294b2dd062936a6f8b4dac44e2fcd2acf020b8e4f6215090842fd5a
+SHA512: e44e0cd948f694159959f927b910c0f8d31a04d61876aa1ee97a4d98f6b2edb1f0c69254b8c80b7c359bc0c50e2715df1cc8281974b421d0942c8b76c5299305
+Homepage: https://artifactkeeper.com
+Description: Artifact Keeper web interface
+ Native systemd package from DebDock, for Debian Sid amd64.
+
 Package: authentik-server
 Architecture: amd64
 Version: 2026.11.0-3
