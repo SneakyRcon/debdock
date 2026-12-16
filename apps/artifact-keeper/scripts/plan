@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+scripts/current-index "$tmp"
+for component in backend web; do
+  pkg=artifact-keeper
+  upstream=artifact-keeper
+  if [[ $component == web ]]; then pkg+=-web; upstream+=-web; fi
+  gh api "repos/artifact-keeper/$upstream/releases/latest" > "$tmp/release"
+  tag=$(jq -er .tag_name "$tmp/release")
+  [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+  revision=$(awk -v component="$component" -v tag="$tag" '$1==component && $2==tag{print $3}' apps/artifact-keeper/packaging/revisions)
+  revision=${revision:-1}
+  [[ $revision =~ ^[1-9][0-9]*$ ]]
+  version="${tag#v}-$revision"
+  old=$(awk -v pkg="$pkg" -v RS='' -F '\n' '$1 == "Package: "pkg { for (i=1;i<=NF;i++) if ($i ~ /^Version: /) {sub(/^Version: /,"",$i); print $i} }' "$tmp/Packages")
+  if [[ -z $old ]] || dpkg --compare-versions "$version" gt "$old"; then
+    if [[ $component == backend ]]; then
+      digest=$(jq -er '[.assets[] | select(.name == "artifact-keeper-linux-amd64.tar.gz" and .state == "uploaded") | .digest] | if length == 1 then .[0] else error("missing unique amd64 archive") end' "$tmp/release")
+    elif [[ $tag == v1.12.2 ]]; then
+      # This one upstream image bundles vulnerable Next.js. Rebuild reviewed
+      # source at its immutable tagged commit with the narrow lockfile patch.
+      digest=git:7640588bc8f52358e8b774281fa27532cf1000a5
+    else
+      next=$(curl -fsSL --retry 4 "https://raw.githubusercontent.com/artifact-keeper/artifact-keeper-web/$tag/package.json" | jq -er .dependencies.next)
+      if [[ ! $next =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || ! dpkg --compare-versions "$next" ge 16.4.5; then
+        echo "::warning::Artifact Keeper Web $tag has an unverified or known-vulnerable Next.js version; deferred."
+        continue
+      fi
+      path=artifact-keeper/artifact-keeper-web
+      token=$(curl -fsSL "https://ghcr.io/token?scope=repository:$path:pull&service=ghcr.io" | jq -er .token)
+      digest=$(curl -fsSL -H "Authorization: Bearer $token" -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' "https://ghcr.io/v2/$path/manifests/${tag#v}" |
+        jq -er '[.manifests[] | select(.platform.os=="linux" and .platform.architecture=="amd64") | .digest] | if length == 1 then .[0] else error("missing unique amd64 image") end')
+    fi
+    [[ $digest =~ ^sha256:[0-9a-f]{64}$ || $digest =~ ^git:[0-9a-f]{40}$ ]]
+    printf -v "${component}_spec" '%s,%s,%s' "$tag" "$version" "$digest"
+  fi
+  echo "Artifact Keeper $component: candidate $version, feed ${old:-none}"
+done
+{
+  printf 'backend=%s\n' "${backend_spec:-}"
+  printf 'web=%s\n' "${web_spec:-}"
+} >> "$GITHUB_OUTPUT"

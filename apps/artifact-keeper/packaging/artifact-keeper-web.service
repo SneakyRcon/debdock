@@ -1,0 +1,27 @@
+[Unit]
+Description=Artifact Keeper web interface
+After=network.target artifact-keeper.service
+
+[Service]
+User=artifact-keeper-web
+Group=artifact-keeper-web
+WorkingDirectory=/opt/artifact-keeper-web
+CacheDirectory=artifact-keeper-web
+CacheDirectoryMode=0750
+Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3000
+Environment=BACKEND_URL=http://127.0.0.1:8080
+EnvironmentFile=-/etc/artifact-keeper/web.env
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,28 @@
+[Unit]
+Description=Artifact Keeper backend
+Wants=network-online.target
+After=network-online.target postgresql.service
+ConditionPathExists=/etc/artifact-keeper/backend.env
+
+[Service]
+User=artifact-keeper
+Group=artifact-keeper
+StateDirectory=artifact-keeper artifact-keeper/storage artifact-keeper/backups artifact-keeper/plugins
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/artifact-keeper
+Environment=BIND_ADDRESS=127.0.0.1:8080
+Environment=STORAGE_PATH=/var/lib/artifact-keeper/storage
+Environment=BACKUP_PATH=/var/lib/artifact-keeper/backups
+Environment=PLUGINS_DIR=/var/lib/artifact-keeper/plugins
+EnvironmentFile=/etc/artifact-keeper/backend.env
+ExecStart=/usr/bin/artifact-keeper
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

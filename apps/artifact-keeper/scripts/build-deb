@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $# == 3 ]]
+component=$1
+IFS=, read -r tag version digest <<< "$2"
+out=$(realpath -m "$3")
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $version =~ ^${tag#v}-[1-9][0-9]*$ && ( $digest =~ ^sha256:[0-9a-f]{64}$ || $digest =~ ^git:[0-9a-f]{40}$ ) ]]
+[[ $(dpkg --print-architecture) == amd64 ]]
+tmp=$(mktemp -d)
+container=
+cleanup() {
+  if [[ -n $container ]]; then docker rm "$container" >/dev/null; fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+root="$tmp/root"
+pkg=artifact-keeper
+install -d "$root/DEBIAN" "$root/usr/lib/systemd/system" "$root/usr/lib/sysusers.d"
+case "$component" in
+  backend)
+    [[ $digest == sha256:* ]]
+    repo=artifact-keeper
+    depends='ca-certificates, libc6 (>= 2.39), libgcc-s1, liblzma5, zlib1g, init-system-helpers, systemd'
+    description='Artifact Keeper package registry and API'
+    name=artifact-keeper-linux-amd64
+    curl -fsSL --retry 4 "https://github.com/artifact-keeper/$repo/releases/download/$tag/$name.tar.gz" -o "$tmp/backend.tar.gz"
+    printf '%s  %s\n' "${digest#sha256:}" "$tmp/backend.tar.gz" | sha256sum --check
+    install -d "$root/usr/bin"
+    tar -xzOf "$tmp/backend.tar.gz" "$name" > "$root/usr/bin/artifact-keeper"
+    chmod 0755 "$root/usr/bin/artifact-keeper"
+    ;;
+  web)
+    pkg+=-web
+    repo=artifact-keeper-web
+    depends='artifact-keeper, ca-certificates, nodejs (>= 24), init-system-helpers, systemd'
+    description='Artifact Keeper web interface'
+    image="ghcr.io/artifact-keeper/artifact-keeper-web@$digest"
+    app="$root/opt/artifact-keeper-web"
+    install -d "$app"
+    if [[ $digest == git:* ]]; then
+      [[ $tag == v1.12.2 && $digest == git:7640588bc8f52358e8b774281fa27532cf1000a5 ]]
+      git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" "https://github.com/artifact-keeper/$repo.git" "$tmp/web"
+      [[ $(git -C "$tmp/web" rev-parse HEAD) == "${digest#git:}" ]]
+      git -C "$tmp/web" apply --unidiff-zero "$PWD/packaging/web-v1.12.2-next.patch"
+      (
+        cd "$tmp/web"
+        npm ci --no-fund --no-audit
+        NEXT_TELEMETRY_DISABLED=1 GIT_SHA="${digest#git:}" NEXT_PUBLIC_APP_VERSION="$tag" npm run build
+      )
+      cp -a "$tmp/web/.next/standalone/." "$app"
+      cp -a "$tmp/web/.next/static" "$app/.next/static"
+      cp -a "$tmp/web/public" "$app/public"
+    else
+      # Copy the release image payload without starting upstream processes.
+      docker pull --platform linux/amd64 "$image"
+      container=$(docker create --platform linux/amd64 "$image")
+      docker cp "$container:/app/." "$app"
+    fi
+    # Block the affected release range even if a future upstream image
+    # inadvertently reuses it (GHSA-pc58-hwjq-p385 and related advisories).
+    next=$(jq -er .version "$app/node_modules/next/package.json")
+    [[ $next =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+    dpkg --compare-versions "$next" ge 16.4.5
+    test -s "$app/server.js"
+    test -d "$app/.next/static"
+    test -d "$app/public"
+    rm -rf "$app/.next/cache"
+    ln -s /var/cache/artifact-keeper-web "$app/.next/cache"
+    chmod -R go-w "$app"
+    ;;
+  *) exit 2 ;;
+esac
+doc="$root/usr/share/doc/$pkg"
+install -d "$doc"
+curl -fsSL --retry 4 "https://raw.githubusercontent.com/artifact-keeper/$repo/$tag/LICENSE" -o "$doc/copyright"
+printf '%s\n' "Upstream: https://github.com/artifact-keeper/$repo/releases/tag/$tag" "Payload digest: $digest" > "$doc/upstream"
+install -m 0644 "packaging/$component.env.example" "$doc/"
+install -m 0644 "packaging/$pkg.service" "$root/usr/lib/systemd/system/"
+printf 'u %s - "Artifact Keeper" -\n' "$pkg" > "$root/usr/lib/sysusers.d/$pkg.conf"
+size=$(du -sk "$root" | cut -f1)
+cat > "$root/DEBIAN/control" <<CONTROL
+Package: $pkg
+Version: $version
+Section: web
+Priority: optional
+Architecture: amd64
+Maintainer: David Gordos <64224403+SneakyRcon@users.noreply.github.com>
+Depends: $depends
+Installed-Size: $size
+Homepage: https://artifactkeeper.com
+Description: $description
+ Native systemd package from DebDock, for Debian Sid amd64.
+CONTROL
+cat > "$root/DEBIAN/postinst" <<SCRIPT
+#!/bin/sh
+set -e
+if [ "\$1" = configure ]; then
+    systemd-sysusers /usr/lib/sysusers.d/$pkg.conf
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        # Do not start or enable on first install. Restart a running service
+        # after an upgrade to pick up the replaced files.
+        if [ -n "\${2:-}" ] && systemctl --quiet is-active $pkg.service; then
+            deb-systemd-invoke restart $pkg.service
+        fi
+    fi
+fi
+SCRIPT
+cat > "$root/DEBIAN/prerm" <<SCRIPT
+#!/bin/sh
+set -e
+if [ "\$1" = remove ] && [ -d /run/systemd/system ]; then
+    deb-systemd-invoke stop $pkg.service
+fi
+SCRIPT
+cat > "$root/DEBIAN/postrm" <<SCRIPT
+#!/bin/sh
+set -e
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+fi
+if [ "\$1" = purge ]; then
+    deb-systemd-helper purge $pkg.service >/dev/null
+fi
+SCRIPT
+chmod 0755 "$root/DEBIAN/"{postinst,prerm,postrm}
+mkdir -p "$out"
+# Normalize file mtimes in the Debian archive.
+export SOURCE_DATE_EPOCH=0
+find "$root" -print0 | xargs -0 touch -h -d @0
+dpkg-deb --root-owner-group -Zxz -z6 --build "$root" "$out/${pkg}_${version}_amd64.deb"

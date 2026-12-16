@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Run only in a disposable Debian Sid environment.
+set -euo pipefail
+shopt -s nullglob
+debs=("$@")
+(( ${#debs[@]} ))
+tmp=$(mktemp -d)
+chmod 0755 "$tmp"
+pg=
+backend_pid=
+web_pid=
+stub_pid=
+cleanup() {
+  local code=$?
+  for pid in "$web_pid" "$stub_pid" "$backend_pid"; do
+    if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  done
+  if [[ -n $pg ]]; then runuser -u postgres -- "$pg/pg_ctl" -D "$tmp/db" -m fast -w stop >/dev/null 2>&1 || true; fi
+  if (( code != 0 )); then for log in "$tmp"/*.log; do tail -n 40 "$log"; done; fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+want_backend=false
+want_web=false
+for deb in "${debs[@]}"; do
+  [[ $(dpkg-deb -f "$deb" Architecture) == amd64 ]]
+  case $(dpkg-deb -f "$deb" Package) in
+    artifact-keeper) want_backend=true ;;
+    artifact-keeper-web) want_web=true ;;
+    *) exit 2 ;;
+  esac
+done
+# Web can release independently. If no backend was built, test the web
+# payload by unpacking it: Node runtime and unit remain the same.
+if $want_web && ! $want_backend; then
+  apt-get install -y --no-install-recommends nodejs
+  dpkg-deb -x "${debs[0]}" "$tmp"
+  sysusers="$tmp/usr/lib/sysusers.d/artifact-keeper-web.conf"
+  systemd-sysusers "$sysusers"
+  app="$tmp/opt/artifact-keeper-web"
+else
+  apt-get install -y --no-install-recommends "${debs[@]}"
+  app=/opt/artifact-keeper-web
+fi
+wait_http() {
+  for i in {1..60}; do if curl -fsS --max-time 2 "$1" -o "$2" 2>/dev/null; then return; fi; sleep 1; done
+  return 1
+}
+if $want_backend; then
+  apt-get install -y --no-install-recommends postgresql-18 openssl
+  pg=/usr/lib/postgresql/18/bin
+  install -d -o postgres -g postgres "$tmp/db"
+  runuser -u postgres -- "$pg/initdb" -A trust -D "$tmp/db" --no-locale --encoding=UTF8 >/dev/null
+  runuser -u postgres -- "$pg/pg_ctl" -D "$tmp/db" -o '-p 55432 -h 127.0.0.1' -l "$tmp/db/postgres.log" -w start
+  install -d -o artifact-keeper -g artifact-keeper "$tmp/state"
+  jwt=$(openssl rand -base64 48)
+  (
+    cd "$tmp/state"
+    exec runuser -u artifact-keeper -- env DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres \
+      BIND_ADDRESS=127.0.0.1:18080 JWT_SECRET="$jwt" STORAGE_PATH="$tmp/state/storage" \
+      BACKUP_PATH="$tmp/state/backups" PLUGINS_DIR="$tmp/state/plugins" /usr/bin/artifact-keeper
+  ) >"$tmp/backend.log" 2>&1 &
+  backend_pid=$!
+  wait_http http://127.0.0.1:18080/readyz "$tmp/backend-ready"
+fi
+if $want_web; then
+  if ! $want_backend; then
+    # Exercise middleware forwarding even when no backend update is due.
+    /usr/bin/node -e "
+      require('node:http').createServer((req, res) => {
+        if(req.url !== '/health') { res.writeHead(404).end(); return; }
+        res.writeHead(200, {'Content-Type': 'application/json'});
+        res.end(JSON.stringify({checks:{database:{status:'healthy'}}}));
+      }).listen(18080, '127.0.0.1');
+    " &
+    stub_pid=$!
+  fi
+  install -d -o artifact-keeper-web -g artifact-keeper-web /var/cache/artifact-keeper-web
+  (
+    cd "$app"
+    exec runuser -u artifact-keeper-web -- env NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
+      HOSTNAME=127.0.0.1 PORT=13000 BACKEND_URL=http://127.0.0.1:18080 /usr/bin/node server.js
+  ) >"$tmp/web.log" 2>&1 &
+  web_pid=$!
+  wait_http http://127.0.0.1:13000/health "$tmp/web-health"
+  jq -e '.checks.database.status == "healthy"' "$tmp/web-health"
+  curl -fsSL --max-time 10 http://127.0.0.1:13000/ -o "$tmp/page"
+  grep -qi 'artifact keeper' "$tmp/page"
+fi

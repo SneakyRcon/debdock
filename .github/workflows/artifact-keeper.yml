@@ -1,0 +1,83 @@
+name: Package Artifact Keeper
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 5 * * *'
+permissions: {}
+concurrency:
+  group: debdock-publish
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      backend: ${{ steps.plan.outputs.backend }}
+      web: ${{ steps.plan.outputs.web }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: apps/artifact-keeper/scripts/plan
+  build-and-test:
+    needs: plan
+    if: needs.plan.outputs.backend != '' || needs.plan.outputs.web != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        if: endsWith(needs.plan.outputs.web, '7640588bc8f52358e8b774281fa27532cf1000a5')
+        with:
+          node-version: '24'
+      - name: Build new packages
+        env:
+          BACKEND: ${{ needs.plan.outputs.backend }}
+          WEB: ${{ needs.plan.outputs.web }}
+        run: |
+          set -e
+          if [[ -n $BACKEND ]]; then apps/artifact-keeper/scripts/build-deb backend "$BACKEND" "$PWD/dist"; fi
+          if [[ -n $WEB ]]; then apps/artifact-keeper/scripts/build-deb web "$WEB" "$PWD/dist"; fi
+      - name: Smoke-test on Debian Sid
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/apps/artifact-keeper/scripts:/tests:ro" debian:sid bash -euxc '
+            apt-get update
+            apt-get install -y --no-install-recommends systemd jq curl ca-certificates
+            bash /tests/smoke /dist/*.deb
+          '
+      - uses: actions/upload-artifact@v6
+        with:
+          name: artifact-keeper-debs
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: artifact-keeper-debs
+          path: dist
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils
+      - name: Publish new packages and sign the shared APT index
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: scripts/publish "$PWD"/dist/*.deb
