@@ -47,14 +47,12 @@ jobs:
           PROXY_HASH: ${{ needs.plan.outputs.proxy }}
           RADIUS_HASH: ${{ needs.plan.outputs.radius }}
         run: apps/authentik/scripts/build-installers "$VERSION" "$CORE_HASH" "$LDAP_HASH" "$PROXY_HASH" "$RADIUS_HASH" "$PWD/dist"
-      - name: Install unified package on Debian Sid
+      - name: Rehearse failed download and legacy upgrade on Debian Sid
         run: |
-          docker run --rm -v "$PWD/dist:/dist:ro" debian:sid bash -euxc '
+          docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/apps/authentik/scripts:/tests:ro" debian:sid bash -euxc '
             apt-get update
-            apt-get install -y --no-install-recommends /dist/authentik-*_amd64.deb
-            test -x /opt/authentik/current/rootfs/usr/bin/authentik
-            chroot /opt/authentik/current/rootfs /ak-root/.venv/bin/python -c "import django; print(django.get_version())"
-            /opt/authentik/current/bin/ldap --version
+            apt-get install -y --no-install-recommends systemd ca-certificates curl python3 umoci
+            bash /tests/test-legacy-upgrade /dist/authentik-server_*_amd64.deb
           '
       - name: Smoke-test real systemd services
         run: |

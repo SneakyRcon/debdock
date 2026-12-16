@@ -1,0 +1,55 @@
+#!/bin/bash
+# Runs only in the disposable Debian Sid test container.
+set -euo pipefail
+candidate=$1
+dir=$(mktemp -d)
+trap 'rm -rf -- "$dir"' EXIT
+mkdir -p "$dir"/{DEBIAN,opt/authentik/rootfs/usr/bin}
+cat > "$dir/DEBIAN/control" <<'CONTROL'
+Package: authentik-server
+Version: 2026.11.0-1
+Architecture: amd64
+Maintainer: DebDock test fixture
+Description: Fixture for the legacy dpkg-owned runtime layout
+CONTROL
+echo 'legacy runtime' > "$dir/opt/authentik/rootfs/usr/bin/authentik"
+dpkg-deb --root-owner-group --build "$dir" /tmp/authentik-legacy-fixture.deb
+dpkg -i /tmp/authentik-legacy-fixture.deb
+# Ensure APT, not the installer, handles retiring the old LDAP package.
+rm -r "$dir/opt"
+sed -i 's/^Package: authentik-server$/Package: authentik-ldap/' "$dir/DEBIAN/control"
+dpkg-deb --root-owner-group --build "$dir" /tmp/authentik-legacy-ldap-fixture.deb
+dpkg -i /tmp/authentik-legacy-ldap-fixture.deb
+mkdir -p /etc/authentik /var/lib/authentik "$dir/fail"
+printf 'AUTHENTIK_SECRET_KEY=fixture\n' > /etc/authentik/core.env
+printf 'AUTHENTIK_TOKEN=fixture\n' > /etc/authentik/ldap.env
+printf 'fixture media\n' > /var/lib/authentik/fixture
+sha256sum /etc/authentik/{core,ldap}.env /var/lib/authentik/fixture > "$dir/file-hashes"
+cat > "$dir/fail/curl" <<'FAIL'
+#!/bin/sh
+echo 'simulated upstream download failure' >&2
+exit 22
+FAIL
+chmod 0755 "$dir/fail/curl"
+dpkg-deb --control "$candidate" "$dir/new"
+if PATH="$dir/fail:$PATH" "$dir/new/preinst" stage-only >"$dir/failure" 2>&1; then
+    echo 'Staging unexpectedly accepted an upstream download failure.' >&2
+    exit 1
+fi
+grep -q 'simulated upstream download failure' "$dir/failure"
+test "$(cat /opt/authentik/rootfs/usr/bin/authentik)" = 'legacy runtime'
+test "$(dpkg-query -W -f='${Version}' authentik-server)" = 2026.11.0-1
+sha256sum -c "$dir/file-hashes"
+"$dir/new/preinst" stage-only
+# Retrying stage-only must use the verified artifacts without a download.
+PATH="$dir/fail:$PATH" "$dir/new/preinst" stage-only
+apt-get install -y --no-install-recommends "$candidate"
+test "$(dpkg-query -W -f='${Version}' authentik-server)" = "$(dpkg-deb -f "$candidate" Version)"
+if dpkg-query -W -f='${db:Status-Abbrev}' authentik-ldap 2>/dev/null | grep -q '^ii'; then
+    echo 'The split LDAP package was not retired.' >&2
+    exit 1
+fi
+sha256sum -c "$dir/file-hashes"
+test -x /opt/authentik/current/rootfs/usr/bin/authentik
+chroot /opt/authentik/current/rootfs /ak-root/.venv/bin/python -c 'import django; print(django.get_version())'
+/opt/authentik/current/bin/ldap --version
