@@ -3,7 +3,7 @@ Hash: SHA512
 
 Architectures: amd64
 Codename: raw/refs/heads/apt/
-Date: Wed, 16 Dec 2026 00:56:47 +0000
+Date: Wed, 16 Dec 2026 00:57:47 +0000
 Label: DebDock
 Origin: DebDock
 Suite: raw/refs/heads/apt/
@@ -21,8 +21,8 @@ SHA512:
  f1547dd58cce29c1d310e3c6e49c5d2818a4bc9a1f4fd0e89df5ea2d73014d7a1d325b75f65d518b44b721d923114072f62ce043e9a91c49abf2e144dac8ea22             1110 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQQJpPDJfGueVkuCXpod0sXLtMa5pQUCayHhzwAKCRAd0sXLtMa5
-pSYzAP0Q7WzgOuXAOoKVTtBcevHvIuXvzEECOups5PLCH7ZqZQEAihXxDVdor2aj
-6vhFR4hGtLh6AHT+px2gyoMl3sDq2AE=
-=VKn5
+iHUEARYKAB0WIQQJpPDJfGueVkuCXpod0sXLtMa5pQUCayHiCwAKCRAd0sXLtMa5
+pfedAP42jF+Ll4gRPNJ4mbQ/M84cmzAGFAWk0q3mBEmcFXOJ3wEAxYMm72rOHUif
+tklKdFfSu2BO4Xo5byFKOLYKEQF18wQ=
+=DDSJ
 -----END PGP SIGNATURE-----
