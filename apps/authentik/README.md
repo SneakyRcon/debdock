@@ -28,9 +28,10 @@ the database schema has changed.
 
 When migrating from an older package, pre-stage **before** handing over to
 APT, because the old package stops its services before the new pre-install
-script runs. Run these commands as root, using the exact candidate .deb:
+script runs. Run these commands as root, using the exact candidate .deb. Stop on any error:
 
 ```sh
+set -e
 deb=/absolute/path/to/authentik-server_VERSION_amd64.deb
 tmp=$(mktemp -d)
 dpkg-deb --control "$deb" "$tmp"
@@ -40,7 +41,7 @@ apt install "$deb"
 systemctl start authentik-server authentik-worker
 ```
 
-Install any missing Pre-Depends before pre-staging. If the separate
+Install any missing Pre-Depends before pre-staging (notably `umoci`). If the separate
 `authentik-ldap` package was installed, APT removes it as part of this
 transition, retaining `/etc/authentik/ldap.env`. Re-enable that unit if you were
 using it. Start only configured outposts. Verify sign-in before deleting
