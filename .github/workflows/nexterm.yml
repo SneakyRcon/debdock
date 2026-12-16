@@ -1,0 +1,74 @@
+name: Mirror Nexterm
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 5 * * *'
+permissions: {}
+concurrency:
+  group: debdock-publish
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      needed: ${{ steps.plan.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: plan
+        run: scripts/mirror-nexterm plan
+  mirror:
+    needs: plan
+    if: needs.plan.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch and verify official packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: scripts/mirror-nexterm fetch "$TAG" dist
+      - name: Check Debian Sid dependency resolution
+        run: |
+          docker run --rm -v "$PWD/dist:/packages:ro" debian:sid sh -ec '
+            apt-get update
+            apt-get -s install /packages/*.deb
+          '
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nexterm-debs
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: mirror
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: nexterm-debs
+          path: dist
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils
+      - name: Publish verified packages and commit the shared signed index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: scripts/publish "$PWD"/dist/*.deb

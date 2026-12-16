@@ -18,7 +18,13 @@ for n in "${!inputs[@]}"; do
   version=$(dpkg-deb -f "$deb" Version)
   pkg=$(dpkg-deb -f "$deb" Package)
   arch=$(dpkg-deb -f "$deb" Architecture)
-  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*$ && $pkg =~ ^[a-z0-9][a-z0-9+.-]+$ && $arch == amd64 ]]
+  [[ $pkg =~ ^[a-z0-9][a-z0-9+.-]+$ && $arch == amd64 ]]
+  case "$pkg" in
+    nexterm-cli|nexterm-engine|nexterm-server)
+      [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+      ;;
+    *) [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*$ ]] ;;
+  esac
   asset="${pkg}_${version}_${arch}.deb"
   [[ $(basename "$deb") == "$asset" ]]
   tag="$pkg-$version"
@@ -31,14 +37,20 @@ printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
 unset APT_SIGNING_KEY
 scripts/build-index "$tmp"
 ensure_draft() {
-  local release=$1 title=$2
+  local release=$1 title=$2 notes=$3
   if ! gh release view "$release" >/dev/null 2>"$tmp/gh.err"; then
-    gh release create "$release" --draft --latest=false --target "${GITHUB_SHA:-$(git rev-parse HEAD)}" --title "$title" --notes "DebDock release. See the repository for packaging and installation details."
+    gh release create "$release" --draft --latest=false --target "${GITHUB_SHA:-$(git rev-parse HEAD)}" --title "$title" --notes "$notes"
   fi
 }
 for n in "${!inputs[@]}"; do
   tag=${tags[n]} asset=${assets[n]} deb=${inputs[n]}
-  ensure_draft "$tag" "${packages[n]} ${versions[n]} (amd64)"
+  notes="DebDock release. See the repository for packaging and installation details."
+  case "${packages[n]}" in
+    nexterm-cli|nexterm-engine|nexterm-server)
+      notes="Unmodified upstream Nexterm package from https://github.com/gnmyt/Nexterm/releases. Upstream copyright and MIT license: https://github.com/$GH_REPO/blob/${GITHUB_SHA:-$(git rev-parse HEAD)}/apps/nexterm/LICENSE"
+      ;;
+  esac
+  ensure_draft "$tag" "${packages[n]} ${versions[n]} (amd64)" "$notes"
   if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == true ]]; then
     gh release upload "$tag" "$deb" --clobber
     gh release edit "$tag" --draft=false --latest=false
