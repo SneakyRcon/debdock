@@ -33,7 +33,7 @@ wait_for curl -fsS http://127.0.0.1:9001/-/health/ready/
 wait_for curl -fsS http://127.0.0.1:9000/if/flow/initial-setup/
 # Create ephemeral, manually managed outposts using the packaged management CLI.
 echo "Creating the disposable outposts"
-timeout 60 systemd-run --quiet --wait --pipe --collect --unit=authentik-ci-create-outpost \
+timeout 90 systemd-run --quiet --wait --pipe --collect --unit=authentik-ci-create-outpost \
     -p RootDirectory=/opt/authentik/current/rootfs -p MountAPIVFS=yes -p User=authentik \
     -p EnvironmentFile=/etc/authentik/core.env -p WorkingDirectory=/ \
     -p 'Environment=PATH=/lifecycle:/ak-root/.venv/bin:/usr/local/bin:/usr/bin:/bin VENV_PATH=/ak-root/.venv HOME=/data PYTHONDONTWRITEBYTECODE=1' \
@@ -44,9 +44,19 @@ from authentik.providers.proxy.models import ProxyMode, ProxyProvider
 from authentik.providers.radius.models import RadiusProvider
 from authentik.flows.models import Flow
 from authentik.core.models import Application
-flow = Flow.objects.get(slug="default-authentication-flow")
-authorization = Flow.objects.get(slug="default-provider-authorization-implicit-consent")
-invalidation = Flow.objects.get(slug="default-provider-invalidation-flow")
+# HTTP readiness does not mean the worker has finished applying blueprints.
+from time import monotonic, sleep
+slugs = ("default-authentication-flow", "default-provider-authorization-implicit-consent",
+         "default-provider-invalidation-flow")
+deadline = monotonic() + 55
+while True:
+    flows = {f.slug: f for f in Flow.objects.filter(slug__in=slugs)}
+    if len(flows) == len(slugs):
+        break
+    if monotonic() >= deadline:
+        raise RuntimeError(f"Missing blueprint flows: {sorted(set(slugs) - flows.keys())}")
+    sleep(2)
+flow, authorization, invalidation = (flows[slug] for slug in slugs)
 providers = [
     (OutpostType.LDAP, LDAPProvider.objects.create(name="CI LDAP", authorization_flow=flow, base_dn="dc=example,dc=test")),
     (OutpostType.PROXY, ProxyProvider.objects.create(name="CI Proxy", authorization_flow=authorization, invalidation_flow=invalidation, external_host="https://ci-proxy.example.test", mode=ProxyMode.FORWARD_SINGLE)),
