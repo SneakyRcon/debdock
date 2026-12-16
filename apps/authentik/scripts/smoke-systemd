@@ -75,7 +75,7 @@ wait_for bash -c 'exec 3<>/dev/tcp/127.0.0.1/3389'
 wait_for bash -c 'exec 3<>/dev/tcp/127.0.0.1/6636'
 wait_for curl -fsS http://127.0.0.1:9000/-/health/ready/
 wait_for curl -fsS http://127.0.0.1:9001/-/health/ready/
-wait_for curl -fsS http://127.0.0.1:9303/outpost.goauthentik.io/ping
+wait_for curl -fsS http://127.0.0.1:9002/outpost.goauthentik.io/ping
 wait_for curl -fsS http://127.0.0.1:9304/outpost.goauthentik.io/ping
 wait_for bash -c 'ss -H -lun "sport = :1812" | grep -q 127.0.0.1:1812'
 systemctl is-active authentik-server authentik-worker authentik-ldap authentik-proxy authentik-radius

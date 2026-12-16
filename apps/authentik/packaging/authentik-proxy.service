@@ -17,7 +17,7 @@ ProtectHome=yes
 UMask=0027
 Environment=AUTHENTIK_LISTEN__HTTP=127.0.0.1:9002 AUTHENTIK_LISTEN__HTTPS=127.0.0.1:9445 AUTHENTIK_LISTEN__METRICS=127.0.0.1:9303
 EnvironmentFile=/etc/authentik/proxy.env
-ExecStart=/opt/authentik/current/bin/proxy
+ExecStart=/opt/authentik/current/bin/proxy proxy
 Restart=on-failure
 RestartSec=5s
 
