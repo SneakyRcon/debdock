@@ -4,26 +4,26 @@ Hash: SHA512
 Acquire-By-Hash: yes
 Architectures: amd64
 Codename: raw/refs/heads/apt/
-Date: Wed, 16 Dec 2026 22:52:32 +0000
+Date: Fri, 18 Dec 2026 10:55:05 +0000
 Label: DebDock
 Origin: DebDock
 Suite: raw/refs/heads/apt/
 MD5Sum:
- 13dcf6a2224b75d960c87e6504def02a             6003 Packages
- 544965040bcbf439d83dc8fc986cbf85             2604 Packages.gz
+ 2a035d55f978e0f0214a1f2a598c84c7             6003 Packages
+ 329233d66f691ef00336c3fbbf3b57f6             2596 Packages.gz
 SHA1:
- efc9701ed9189d4ba0c830d36ca4492fb53e6888             6003 Packages
- 1d5ffe7f013b4b298563c7b4b8e2de9fc9218594             2604 Packages.gz
+ 1bd1cd7bf1a7017dd56d7997e5c40013add9e011             6003 Packages
+ d6e2c0ad8a4bef9a5c3f9e4c927f5d07fbb99624             2596 Packages.gz
 SHA256:
- 6a21480388199db77080618f199010e78599bc131ee233ab2535d89e0d54fb43             6003 Packages
- 48fcc42f4e71fc285045f0c61873bd5f97197c72ce634a34dac5525889d898ef             2604 Packages.gz
+ d5c1d603efeab6a253afe3e52d56f3d55cfd286dfbe291885bd42f321e5ff6b1             6003 Packages
+ 3e991107994a5629fd9aa05a5e2a4e0cfd066a073d2c3978b5677867541c915d             2596 Packages.gz
 SHA512:
- 90cf2297df451c88b3143903e003310e7459072e28eea9ff0da05ff8d02f2f2165f67b7d1914a73df10c12d928dc9af8d691e5bc40da2a5c6bf48013c19b30d6             6003 Packages
- 7a47e91ab68e34b9d3be0c4d2064bb7fa2a31fe1f5b1f58913f6370488fb7d13cb2d152e44620f53dcfa0d4f470e3c314383115b888aa309fcba84f29b0c5fed             2604 Packages.gz
+ ff25fca359fe67f24cdf76a4cafeb87608e0c4f884116dd5de90d1c5e9e00fff569c3bee22c9d1676a970608a5da75504ba140663b50bec385c92c8e2e4618f1             6003 Packages
+ f0e0640d58c164c3a29d602b58ee45b9f7ba4c369250119bd83a7ea2f267a5f408e8b71f9112518bba1993cbb299800d1ada74f019396e07d125fe5eb4e140db             2596 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQQJpPDJfGueVkuCXpod0sXLtMa5pQUCayMWMAAKCRAd0sXLtMa5
-pRTtAQD2l+jZQ2A4oK/fXc/krL5xXRB2C2rvhQObbsv2DgPNmQEAwp1B51Z0C16O
-6BvMVi6CmLXKw2UUEH+xutOhDcv0dwk=
-=XKgn
+iHUEARYKAB0WIQQJpPDJfGueVkuCXpod0sXLtMa5pQUCayURCQAKCRAd0sXLtMa5
+pc3hAP90UgpFmbC0F0CEIEzkILQ3zc4P1uY0GXT/IV8ycWz0NgD+ITKoDv+cBFkA
+Ws1F3BkxAJnAcak+Nb/+PWPa/wwQtgU=
+=TDK8
 -----END PGP SIGNATURE-----
