@@ -1,0 +1,128 @@
+Package: artifact-keeper
+Architecture: amd64
+Version: 1.13.3-1
+Priority: optional
+Section: web
+Maintainer: David Gordos <64224403+SneakyRcon@users.noreply.github.com>
+Installed-Size: 144680
+Depends: ca-certificates, libc6 (>= 2.39), libgcc-s1, liblzma5, zlib1g, init-system-helpers, systemd
+Filename: releases/download/artifact-keeper-1.13.3-1/artifact-keeper_1.13.3-1_amd64.deb
+Size: 37075128
+MD5sum: 6b59c64304f49b5df71e4049357fbaa2
+SHA1: e835b436fc510cf44d3c841316125643ad5524c8
+SHA256: d51feb271e41dd0220aa2628e643ef3fdf38f1743406d6c16d1155ed1e7b70b0
+SHA512: cc567b2946426efdb156d113b396cacd7e19560cc49080ca21714213c7cdf2fdc3be1e4449101529f9891e787711962ba9e000a1e366e4afa419d5528ba09d5d
+Homepage: https://artifactkeeper.com
+Description: Artifact Keeper package registry and API
+ Native systemd package from DebDock, for Debian Sid amd64.
+
+Package: artifact-keeper-web
+Architecture: amd64
+Version: 1.12.2-1
+Priority: optional
+Section: web
+Maintainer: David Gordos <64224403+SneakyRcon@users.noreply.github.com>
+Installed-Size: 83728
+Depends: artifact-keeper, ca-certificates, nodejs (>= 24), init-system-helpers, systemd
+Filename: releases/download/artifact-keeper-web-1.12.2-1/artifact-keeper-web_1.12.2-1_amd64.deb
+Size: 12946836
+MD5sum: f6d1f34e812b7fcf98af3d33f5768da9
+SHA1: 3074b4f699b18bce0914ecf54253d3f5a7702d74
+SHA256: e006df736294b2dd062936a6f8b4dac44e2fcd2acf020b8e4f6215090842fd5a
+SHA512: e44e0cd948f694159959f927b910c0f8d31a04d61876aa1ee97a4d98f6b2edb1f0c69254b8c80b7c359bc0c50e2715df1cc8281974b421d0942c8b76c5299305
+Homepage: https://artifactkeeper.com
+Description: Artifact Keeper web interface
+ Native systemd package from DebDock, for Debian Sid amd64.
+
+Package: authentik-server
+Architecture: amd64
+Version: 2026.11.1-3
+Priority: optional
+Section: admin
+Maintainer: SneakyRcon <sneakyrcon@users.noreply.github.com>
+Pre-Depends: systemd (>= 252), ca-certificates, curl, python3, umoci
+Suggests: postgresql
+Conflicts: authentik-ldap
+Replaces: authentik-ldap
+Filename: releases/download/authentik-server-2026.11.1-3/authentik-server_2026.11.1-3_amd64.deb
+Size: 5868
+MD5sum: 4e38ed0deb54b01ce4a1c6d345a41ea9
+SHA1: 1714047236aea0a78d86b5deabf221d6a6834df7
+SHA256: 3a3de0257c1c5bb31b7dc024cde96aaaabd1391bab29930c5e391877a04a055e
+SHA512: 604bf6b897f109d81f7b66e399ab205807cb729c8e74bb73e9ac42aff64d1a7abbddee955b08d1de7aa76c2764edcd8e91f9169b94d9f19c3cfa0fd45ad00d4b
+Homepage: https://goauthentik.io/
+Description: authentik identity provider, worker and standalone outposts
+ Unofficial installer for the official amd64 runtime (download required).
+ Includes systemd units for the server, worker, LDAP, proxy and RADIUS.
+ No OCI container runtime is required; PostgreSQL is managed separately.
+
+Package: nexterm-cli
+Architecture: amd64
+Version: 1.2.3
+Priority: optional
+Section: net
+Maintainer: Mathias Wagner <mathias@gnm.dev>
+Installed-Size: 6891
+Depends: libc6, libssl3 | libssl1.1
+Filename: releases/download/nexterm-cli-1.2.3/nexterm-cli_1.2.3_amd64.deb
+Size: 3145756
+MD5sum: 2e359a539c13785b1305d13117e58d77
+SHA1: e965cc0e2bfa1695daf5792afcd744c1090c8f02
+SHA256: 1a69d5b86f86d2321423cfa478e676e3f3d67bade2574d23b92b0953c3c40f00
+SHA512: 9d8d4051e82551d1457efed61fae1d845d788b38d6bbb3dd507ad1e50ada1f9f7819dad27c80ca0ecf276f9a2bf63c82f9f7b5c3c9584e98d5494ddea34fcf5a
+Homepage: https://github.com/gnmyt/Nexterm
+Description: Nexterm CLI — Command-line client for Nexterm (nt)
+
+Package: nexterm-engine
+Architecture: amd64
+Version: 1.2.3
+Priority: optional
+Section: net
+Maintainer: Mathias Wagner <mathias@gnm.dev>
+Installed-Size: 2452
+Depends: libc6, libssl3 | libssl1.1, libssh2-1, libcurl4, libcairo2, libpng16-16, libpango-1.0-0, libpangocairo-1.0-0, libwebp7 | libwebp6, libossp-uuid16, libpulse0, libvorbisenc2, libvorbis0a, libogg0, libvncclient1 | libvncserver1, libfreerdp3-3 | libfreerdp-client3-3
+Recommends: libwebkitgtk-6.0-4, libgtk-4-1, tigervnc-standalone-server
+Filename: releases/download/nexterm-engine-1.2.3/nexterm-engine_1.2.3_amd64.deb
+Size: 850650
+MD5sum: 78bf2178cc7b784a125b819cff096313
+SHA1: 5ea4094ea846880bfa2cfadf7fc5f93deec27dbe
+SHA256: ffeccb7f226737ab1d0ed476d4899f8f14e6a7d2ad897a15c0bca3120d62fe5a
+SHA512: 6372efb46771ba2af5fe216449f43dc22edec4c4d8b2ac5bbd04f800727284d9c86a04a976fa98ce89aa402feb4add2851f734c56d5fb5ceab6959bf25b761e6
+Homepage: https://github.com/gnmyt/Nexterm
+Description: Nexterm engine — Connection service for Nexterm
+
+Package: nexterm-server
+Architecture: amd64
+Version: 1.2.3
+Priority: optional
+Section: net
+Maintainer: Mathias Wagner <mathias@gnm.dev>
+Installed-Size: 204199
+Depends: libc6
+Filename: releases/download/nexterm-server-1.2.3/nexterm-server_1.2.3_amd64.deb
+Size: 106865748
+MD5sum: 39241df4f9435417ae145b17862ee651
+SHA1: 7974e0a81888728db07efbd38d8fbcd1efde7d49
+SHA256: 1b89f9e5b6d71a8885fbd175053431d67be2c2d94ce77e7edc954e865351311f
+SHA512: af26100c591f2d27e3fc44b3b7f852a1f167c139c644e256a2de3f0260a7bb11ca1a5060ec68e1dc4fe45a1655045dff4892191a99bdfd3d6eb471ccb883c791
+Homepage: https://github.com/gnmyt/Nexterm
+Description: Nexterm server - Bundles web interface together with server
+
+Package: seerr
+Architecture: amd64
+Version: 3.5.2-2
+Priority: optional
+Section: web
+Maintainer: David Gordos <64224403+SneakyRcon@users.noreply.github.com>
+Installed-Size: 560264
+Depends: adduser, init-system-helpers, ca-certificates, tzdata, libc6, libstdc++6, libgcc-s1
+Filename: releases/download/seerr-3.5.2-2/seerr_3.5.2-2_amd64.deb
+Size: 71856800
+MD5sum: 4d96238565f3e84de56f3f320f924652
+SHA1: f565f02d92bc09624c9d7d089c98a9ec817146b0
+SHA256: 13e2ac0e5219d55aa6e906375861ce822eabb767cb036fc060d6d0c111f2cf53
+SHA512: 2d7e72fcfcdf9561ba11b72631cd1570c17633c911d352db5521e3fcc0bb231e2b1ed5f98be114b3d3fde2f8b3345c5a30d52ce11537cfdb75665f6a7da419bc
+Homepage: https://github.com/seerr-team/seerr
+Description: Media discovery and request manager for Plex, Jellyfin and Emby
+ Seerr integrates with Radarr and Sonarr. This unofficial Debian package
+ includes a pinned Node runtime and runs as an unprivileged systemd service.
