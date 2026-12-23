@@ -1,17 +1,17 @@
 Package: artifact-keeper
 Architecture: amd64
-Version: 1.13.3-1
+Version: 1.13.4-1
 Priority: optional
 Section: web
 Maintainer: David Gordos <64224403+SneakyRcon@users.noreply.github.com>
-Installed-Size: 144680
+Installed-Size: 145188
 Depends: ca-certificates, libc6 (>= 2.39), libgcc-s1, liblzma5, zlib1g, init-system-helpers, systemd
-Filename: releases/download/artifact-keeper-1.13.3-1/artifact-keeper_1.13.3-1_amd64.deb
-Size: 37075128
-MD5sum: 6b59c64304f49b5df71e4049357fbaa2
-SHA1: e835b436fc510cf44d3c841316125643ad5524c8
-SHA256: d51feb271e41dd0220aa2628e643ef3fdf38f1743406d6c16d1155ed1e7b70b0
-SHA512: cc567b2946426efdb156d113b396cacd7e19560cc49080ca21714213c7cdf2fdc3be1e4449101529f9891e787711962ba9e000a1e366e4afa419d5528ba09d5d
+Filename: releases/download/artifact-keeper-1.13.4-1/artifact-keeper_1.13.4-1_amd64.deb
+Size: 37225344
+MD5sum: 6206edaf93baf8a416445fbe3633637f
+SHA1: 8a09ce493f4840d758d8aa8fe7cd2891e2a53962
+SHA256: 8f8813ac525d5a243bd302f442977333c23536f203733c5cfadaa3d4e351c127
+SHA512: 1e2f85f9b8710cdd4df57ddf47ec43a83adabcc8d804a2f4d08c99c2c36316a6d4315f4be62efbf6a7699492a8298ceb8938828adebbb9eb60e8b40258476085
 Homepage: https://artifactkeeper.com
 Description: Artifact Keeper package registry and API
  Native systemd package from DebDock, for Debian Sid amd64.
