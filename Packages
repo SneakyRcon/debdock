@@ -56,6 +56,25 @@ Description: authentik identity provider, worker and standalone outposts
  Includes systemd units for the server, worker, LDAP, proxy and RADIUS.
  No OCI container runtime is required; PostgreSQL is managed separately.
 
+Package: mediamtx
+Architecture: amd64
+Version: 1.23.0
+Priority: optional
+Section: video
+Maintainer: bluenviron <noreply@mediamtx.org>
+Installed-Size: 57107
+Depends: adduser
+Suggests: ffmpeg
+Filename: releases/download/mediamtx-1.23.0/mediamtx_1.23.0_amd64.deb
+Size: 30045120
+MD5sum: 454fae8cedb46858dadbb6435b552ee9
+SHA1: 6e3a31120bcacdf60ccd069c1b5e32a59fe7a55a
+SHA256: 74b462f614346c5605d79557e5c3ce2a039959681dc4a2906b64b25461d7d433
+SHA512: 0e9d9df751eb2608dbc114338759a3f46b602284214d3096f7a46ea3606da228ce1f513f435659082985e4d42c10976f1097be5e9f7e5777fd52524afd67e342
+Homepage: https://mediamtx.org
+Description: Ready-to-use, open source, live media router.
+License: MIT
+
 Package: nexterm-cli
 Architecture: amd64
 Version: 1.2.3
