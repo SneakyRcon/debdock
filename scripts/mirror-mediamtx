@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+repo=bluenviron/mediamtx
+packages=(mediamtx)
+
+case "${1:-}" in
+  plan)
+    tag=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
+    [[ $tag =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+    version=${BASH_REMATCH[1]}
+    scripts/current-index "$tmp"
+    needed=false
+    for pkg in "${packages[@]}"; do
+      old=$(awk -v pkg="$pkg" -v RS='' -F '\n' '
+        { p=""; a=""; v=""; for(i=1;i<=NF;i++){
+          if($i ~ /^Package: /) p=substr($i,10)
+          if($i ~ /^Architecture: /) a=substr($i,15)
+          if($i ~ /^Version: /) v=substr($i,10)
+        } if(p==pkg && a=="amd64") print v }' "$tmp/Packages")
+      if [[ -z $old ]] || dpkg --compare-versions "$version" gt "$old"; then
+        needed=true
+      elif dpkg --compare-versions "$version" lt "$old"; then
+        echo "Upstream candidate $version is older than indexed $pkg $old" >&2
+        exit 1
+      fi
+    done
+    printf 'tag=%s\nneeded=%s\n' "$tag" "$needed" >> "$GITHUB_OUTPUT"
+    echo "MediaMTX upstream candidate: $tag; mirror needed: $needed"
+    ;;
+  fetch)
+    tag=${2:?MediaMTX release tag required}
+    [[ $tag =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+    version=${BASH_REMATCH[1]}
+    out=${3:?output directory required}
+    gh api "repos/$repo/releases/tags/$tag" > "$tmp/release.json"
+    jq -e --arg tag "$tag" '.tag_name==$tag and .draft==false and .prerelease==false' "$tmp/release.json" >/dev/null
+    for pkg in "${packages[@]}"; do
+      asset="${pkg}_v${version}_linux_amd64.deb"
+      url="https://github.com/$repo/releases/download/$tag/$asset"
+      digest=$(jq -er --arg name "$asset" --arg url "$url" '
+        [.assets[] | select(.name==$name and .browser_download_url==$url)] |
+        if length==1 then .[0].digest else error("Expected one exact release asset") end
+        | select(test("^sha256:[0-9a-f]{64}$"))' "$tmp/release.json")
+      curl -fsSL --retry 4 "$url" -o "$tmp/$asset"
+      printf '%s  %s\n' "${digest#sha256:}" "$tmp/$asset" | sha256sum --strict -c -
+      [[ $(dpkg-deb -f "$tmp/$asset" Package) == "$pkg" ]]
+      [[ $(dpkg-deb -f "$tmp/$asset" Version) == "$version" ]]
+      [[ $(dpkg-deb -f "$tmp/$asset" Architecture) == amd64 ]]
+    done
+    mkdir -p "$out"
+    mv -- "$tmp/$asset" "$out/${pkg}_${version}_amd64.deb"
+    ;;
+  *) echo 'Usage: mirror-mediamtx plan | fetch <tag> <output>' >&2; exit 2 ;;
+esac

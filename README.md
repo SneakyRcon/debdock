@@ -1,6 +1,6 @@
 # DebDock
 
-Unofficial Debian packages for Seerr, Authentik, Nexterm and Artifact Keeper on amd64. The signed APT index is served from the `apt` branch. Versioned packages stay
+Unofficial Debian packages for Seerr, Authentik, Nexterm, Artifact Keeper and MediaMTX on amd64. The signed APT index is served from the `apt` branch. Versioned packages stay
 on GitHub Releases. GitHub Pages is not used.
 
 Install the public key after verifying its fingerprint against a trusted copy:
@@ -31,5 +31,8 @@ engine and CLI packages daily without rebuilding them.
 
 The [Artifact Keeper workflow](apps/artifact-keeper/README.md) checks the
 backend and web UI independently and tests native packages on Debian Sid.
+
+The [MediaMTX workflow](apps/mediamtx/README.md) mirrors upstream amd64
+Debian packages daily, without modifying their contents.
 
 Signing-key fingerprint: `09A4F0C97C6B9E564B825E9A1DD2C5CBB4C6B9A5`.

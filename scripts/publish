@@ -20,7 +20,7 @@ for n in "${!inputs[@]}"; do
   arch=$(dpkg-deb -f "$deb" Architecture)
   [[ $pkg =~ ^[a-z0-9][a-z0-9+.-]+$ && $arch == amd64 ]]
   case "$pkg" in
-    nexterm-cli|nexterm-engine|nexterm-server)
+    nexterm-cli|nexterm-engine|nexterm-server|mediamtx)
       [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
       ;;
     *) [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*$ ]] ;;
@@ -50,6 +50,9 @@ for n in "${!inputs[@]}"; do
       notes="Unmodified upstream Nexterm package from https://github.com/gnmyt/Nexterm/releases. Upstream copyright and MIT license: https://github.com/$GH_REPO/blob/${GITHUB_SHA:-$(git rev-parse HEAD)}/apps/nexterm/LICENSE"
       ;;
   esac
+  if [[ ${packages[n]} == mediamtx ]]; then
+    notes="Unmodified upstream MediaMTX package from https://github.com/bluenviron/mediamtx/releases. Upstream copyright and MIT license: https://github.com/$GH_REPO/blob/${GITHUB_SHA:-$(git rev-parse HEAD)}/apps/mediamtx/LICENSE"
+  fi
   ensure_draft "$tag" "${packages[n]} ${versions[n]} (amd64)" "$notes"
   if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == true ]]; then
     gh release upload "$tag" "$deb" --clobber
