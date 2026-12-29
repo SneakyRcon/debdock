@@ -4,26 +4,26 @@ Hash: SHA512
 Acquire-By-Hash: yes
 Architectures: amd64
 Codename: raw/refs/heads/apt/
-Date: Thu, 24 Dec 2026 21:41:43 +0000
+Date: Tue, 29 Dec 2026 13:54:48 +0000
 Label: DebDock
 Origin: DebDock
 Suite: raw/refs/heads/apt/
 MD5Sum:
- af27b36a16116c406a294e88f04423c5             6680 Packages
- ff1d1324aeda69f0df0b991420312f16             2899 Packages.gz
+ 502499c78aa470be9c444e1ea30d7860             6680 Packages
+ 8fe2c48ed7727035601e5874d7ab1431             2897 Packages.gz
 SHA1:
- dac373ef1668a785ebc2878f679902c4daf960aa             6680 Packages
- 208d139a7abf819f7b33bc14435fb39550e74c8b             2899 Packages.gz
+ a376f26694fc7313de98824a12258b944b5c4c19             6680 Packages
+ d2ef72ddd3fc4109e286f03c9522249a9ddacafc             2897 Packages.gz
 SHA256:
- cb77cc42f9cdd33a901edcce20b66c618750f900f979ed1805c1814d2387b0f7             6680 Packages
- 1f4d28ab76744edcea76e806105d03687b762660a2654e9730885cf2c6d17201             2899 Packages.gz
+ 8fbb37439200cee48e59c3fa9cc4c69c3d8ac34b099b3eaac2644b046da21e04             6680 Packages
+ 693f6feff11e6f4447edd97b0105a68a30133381dc2e9820575f93e87682d17c             2897 Packages.gz
 SHA512:
- 8812c38324df239aa292cdb8f4983d8cfee7203b6f45dd84c885b76c820c320944822f5e54a5e9c9bbaa84d1b1d0424196d5ea4d4c85518eb6d4366e3343c1c2             6680 Packages
- efd188a201ec22cb7c82a594158a865ff19feb9146855a2169fb0544677f77876f9ff55bf84aa980b6866bcd5e7387760f825b3907048df8bb9bd7c9600a61d4             2899 Packages.gz
+ 67b954916b71c44e66590a5878e991a6c7ab256d0b21c341f682673101fb63e4e45993ee3a56851d70bea1044768c16e323ac98023dc59755ff92632ea6bf893             6680 Packages
+ 494872e0a4b2c219a07b7fac2f354435b71910387dcd0d8f7b689e6e954bd9f56259cbb264fb34e9ca6f4fb6a210d8499f13cb3f688f2fdefafa2636b121174d             2897 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQQJpPDJfGueVkuCXpod0sXLtMa5pQUCay2RlwAKCRAd0sXLtMa5
-pTgTAQDQ/bplUUoKrY6mj+kh8MoHP9UNNLhteOfg0LscNeDKGwD/euAeepRCTqvC
-FPShpoTsnTIL73voUzZl5lEZbbUk2wk=
-=uEvY
+iHUEARYKAB0WIQQJpPDJfGueVkuCXpod0sXLtMa5pQUCazO7qAAKCRAd0sXLtMa5
+pTANAQCGqkhylh+zgDfRiO2ACwaVYTGfxZxeVAu5xc5isXjN8gEAxeo4HWfvz6Bj
+TftBjEyKkXPPo8n8QJIa0EehhKu33Aw=
+=J/HL
 -----END PGP SIGNATURE-----
