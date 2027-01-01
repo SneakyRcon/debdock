@@ -4,26 +4,26 @@ Hash: SHA512
 Acquire-By-Hash: yes
 Architectures: amd64
 Codename: raw/refs/heads/apt/
-Date: Thu, 31 Dec 2026 13:27:08 +0000
+Date: Fri, 01 Jan 2027 13:55:50 +0000
 Label: DebDock
 Origin: DebDock
 Suite: raw/refs/heads/apt/
 MD5Sum:
- fcd37baf4440bc16287eded7bb3a1837             6680 Packages
- 957f1164eb9b7d69bd6148e90af0acfc             2898 Packages.gz
+ 1144fc8199617f1a527405f1e661472d             6683 Packages
+ d6be06829374a7653d7c8b7d569396cd             2902 Packages.gz
 SHA1:
- b80bee06a181c86cb25d0d30f05963847cbeeeb9             6680 Packages
- 15ade50e0c85bca7794b3ffa925c13e4a1cc9d40             2898 Packages.gz
+ b5cc19751d4e65994b4ba2fec3b4d0919716d2ce             6683 Packages
+ d8c86bd82c879c90a04c533c5311e15456651493             2902 Packages.gz
 SHA256:
- f2d9d966bf4518a7e79c18b70d461fa04270fd27e6130c1b8b4886259b22b678             6680 Packages
- 8051b9b5f726fe24db372ae04772bc18cec1d7606c45d9141d43fad35fb47416             2898 Packages.gz
+ c8e2b75ec3b7b31c011ec648f4831dfbb520673a9a7048025f7e7ef0cd5d0f75             6683 Packages
+ d58292d57f1160cd8977d90a1d27b0cc21ef3aa14bd864119574ff1b0bb719cd             2902 Packages.gz
 SHA512:
- 4b4c67315c069b26b6b230127380232de3e9d64c36ecfec9b4eab51ba8a0ee5ff584e6fabcb3ccb803756ddb526e91eb39a0885d7631795bcb3a69f4f43983e4             6680 Packages
- 4c78a6f194001f8705fd3cbc88d334468429d92cb2e66d1a4f58c8f37f41a23c398236d94a46330761dceedcbbc8ad86e2ebc39753650b9790718141239b78db             2898 Packages.gz
+ 5db5cbae4c6ece50365a2240fb36175714a7570451454f8b25a672887b412dcf79feb8525b5c8ca2208725d600e32ac8bbab7d5e0e64d73476535d5ee170934e             6683 Packages
+ 5b77d21646ed9ba4fc62dd49e3c1441e3db285c5a7076bfec434578e30c6058fad46191434672ef9603750f889e5e215554f99d54a7c1074ed427621dbd2fffa             2902 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQQJpPDJfGueVkuCXpod0sXLtMa5pQUCazZYLAAKCRAd0sXLtMa5
-pTVuAP9Wx77RVXG6jJghFq67O07WOzScn7pgJ6bk3G1xlO/SZgD/dEYM2miEitb3
-OI5mL1Ra5tvNgEECLXQzruDp6UVPrws=
-=EtL8
+iHUEARYKAB0WIQQJpPDJfGueVkuCXpod0sXLtMa5pQUCazewZgAKCRAd0sXLtMa5
+pUdgAP9dnw1l+gBONS7JztlBBB8pcY0V9rsCsvL7t/LFMum1twEAr1I5lK6l26rv
+oHzK+vBWIF8eeUIIwNTgGC2AM1zPGwE=
+=vxg2
 -----END PGP SIGNATURE-----
